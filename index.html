@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Melbourne Summer Christmas Tree · 墨尔本南半球互动圣诞树</title>
+    <meta name="description" content="南半球盛夏专属的墨尔本 3D 互动粒子圣诞树：三风格精绘明信片与 3D 翻面祝福、桉树金合欢、七角联邦星、南十字星、复古叮叮电车与 AI 手势控制。">
+    <meta name="theme-color" content="#071024">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@400;600&family=Inter:wght@300;400;500;600&display=swap">
+    <link rel="stylesheet" href="css/style.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+            "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+        }
+    }
+    </script>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div id="loader">
+        <div class="loader-star">✦</div>
+        <div class="loader-title">MELBOURNE SUMMER CHRISTMAS</div>
+        <div class="loader-sub">正在点亮南十字星与雅拉河畔…</div>
+    </div>
+
+    <!-- Fullscreen 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Drag & Drop Photo Overlay -->
+    <div id="drop-overlay" hidden>
+        <div class="drop-card">
+            <div class="drop-icon">📸</div>
+            <h3>松开即可将照片挂上墨尔本圣诞树</h3>
+            <p>支持 JPG / PNG / WebP 多张照片，自动添加墨尔本暖调胶片相框</p>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="top-header hud-element" id="top-header">
+        <div class="brand-badge">
+            <span class="coord">37.8136° S, 144.9631° E</span>
+            <span class="dot">•</span>
+            <span id="melb-clock">MELBOURNE AEDT</span>
+        </div>
+        <h1 class="main-title">Melbourne Christmas</h1>
+        <p class="subtitle" id="header-subtitle">南半球盛夏 · 桉树金合欢 · 南十字星夜</p>
+        <div id="weather-toast" class="weather-toast" aria-live="polite"></div>
+    </header>
+
+    <!-- Active Postcard Focus Toolbar (Interactive, with 3-style badge, flip, prev/next) -->
+    <div id="focus-caption" class="focus-caption hud-element" hidden>
+        <div class="focus-meta-row">
+            <span class="focus-style-badge" id="focus-style">🎨 复古旅行海报</span>
+            <span class="focus-counter" id="focus-counter">1 / 8</span>
+        </div>
+        <h3 id="focus-title">Flinders St Station</h3>
+        <p id="focus-sub">37.818°S · 移动鼠标感受烫金光影，点击卡片翻看背面祝福</p>
+        <div class="focus-controls">
+            <button type="button" class="focus-btn" id="btn-card-prev" title="上一张明信片 (←)">← 上一张</button>
+            <button type="button" class="focus-btn focus-btn-primary" id="btn-card-flip" title="3D 翻转查看澳洲明信片背面祝福 (R)">↻ 翻看背面祝福</button>
+            <button type="button" class="focus-btn" id="btn-card-next" title="下一张明信片 (→)">下一张 →</button>
+            <button type="button" class="focus-btn" id="btn-card-close" title="返回圣诞树 (Esc)">✕ 返回</button>
+        </div>
+    </div>
+
+    <!-- Bottom Floating Controls Dock -->
+    <nav class="dock-wrapper hud-element" id="dock-wrapper" aria-label="墨尔本圣诞树控制栏">
+        <div class="dock-row">
+            <div class="pill-group" role="group" aria-label="形态切换">
+                <button type="button" class="dock-btn active" data-mode="TREE" id="btn-mode-tree" title="聚合成圣诞树 (快捷键 T)">
+                    <span class="ico">🎄</span><span>圣诞树</span>
+                </button>
+                <button type="button" class="dock-btn" data-mode="SCATTER" id="btn-mode-scatter" title="散开为盛夏星云 (快捷键 S)">
+                    <span class="ico">✨</span><span>星云</span>
+                </button>
+                <button type="button" class="dock-btn" data-mode="FOCUS" id="btn-mode-focus" title="展开三风格精绘墨尔本明信片 (快捷键 F)">
+                    <span class="ico">🖼️</span><span>明信片</span>
+                </button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="pill-group" role="group" aria-label="墨尔本一日四季">
+                <button type="button" class="dock-btn weather-btn active" data-weather="sunset" title="圣基尔达盛夏落日">
+                    <span class="ico">🌅</span><span>落日</span>
+                </button>
+                <button type="button" class="dock-btn weather-btn" data-weather="southernCross" title="联邦广场南十字星夜">
+                    <span class="ico">🌌</span><span>南十字星</span>
+                </button>
+                <button type="button" class="dock-btn weather-btn" data-weather="sunshower" title="墨尔本招牌一日四季太阳雨">
+                    <span class="ico">🌦️</span><span>四季阵雨</span>
+                </button>
+                <button type="button" class="dock-btn weather-btn" data-weather="fireworks" title="雅拉河畔夏日烟花夜">
+                    <span class="ico">🎆</span><span>雅拉烟花</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="dock-row secondary-row">
+            <button type="button" class="action-btn" id="btn-tram" title="敲响墨尔本复古电车叮叮铃并加速 (快捷键 B)">
+                🚋 叮叮电车
+            </button>
+            <button type="button" class="action-btn" id="btn-firework" title="在雅拉河上空放一朵烟花 (快捷键 Space)">
+                🎇 放烟花
+            </button>
+            <button type="button" class="action-btn" id="btn-gesture" title="开启摄像头 AI 手势识别 (MediaPipe)">
+                📷 手势控制
+            </button>
+            <button type="button" class="action-btn" id="btn-music" title="开启/关闭盛夏音乐盒">
+                🎵 音乐盒
+            </button>
+            <label class="action-btn" title="上传自己的墨尔本照片挂在树上">
+                📸 挂照片
+                <input type="file" id="photo-input" multiple accept="image/*" hidden>
+            </label>
+            <button type="button" class="action-btn" id="btn-share" title="生成写有好友名字与祝福的专属分享链接">
+                🎁 定制分享
+            </button>
+            <button type="button" class="action-btn" id="btn-snapshot" title="保存当前画面为高清贺卡 PNG">
+                💾 存贺卡
+            </button>
+            <button type="button" class="action-btn icon-only" id="btn-help" title="查看操作与墨尔本彩蛋指南">
+                ?
+            </button>
+        </div>
+
+        <div class="hint-bar">
+            拖拽旋转 · 滚轮缩放 · 点击明信片特写与 3D 翻面 · 点击电车响铃 · <kbd>←</kbd><kbd>→</kbd> 切卡 · <kbd>H</kbd> 隐藏界面
+        </div>
+    </nav>
+
+    <!-- Show UI button when hidden via H -->
+    <button type="button" id="btn-restore-ui" class="restore-ui-btn" hidden title="恢复界面 (H)">显示界面 (H)</button>
+
+    <!-- Webcam Gesture Mini Preview -->
+    <div id="webcam-panel" hidden>
+        <div class="webcam-stage">
+            <video id="webcam" autoplay playsinline muted></video>
+            <canvas id="hand-canvas"></canvas>
+            <button type="button" id="btn-close-webcam" class="webcam-close" title="关闭摄像头手势">✕</button>
+        </div>
+        <div class="webcam-meta">
+            <span id="gesture-status">正在加载手势模型…</span>
+            <span id="gesture-debug">✊树 · 🖐星云 · 🤏照片 · ✌️四季</span>
+        </div>
+    </div>
+
+    <!-- Personalized Friend Share Link Modal -->
+    <div id="share-modal" class="modal-overlay" hidden>
+        <div class="modal-backdrop" data-close-modal="share-modal"></div>
+        <div class="modal-card share-card">
+            <button type="button" class="modal-close" data-close-modal="share-modal" aria-label="关闭">✕</button>
+            <div class="modal-badge">PERSONALIZED MELBOURNE GIFT</div>
+            <h2>🎁 定制好友专属圣诞链接</h2>
+            <p class="modal-lead">
+                写下朋友的名字和一句墨尔本盛夏祝福，生成专属链接发给 TA——点开后首张明信片背面和页面标题都会自动印上你的专属心意！
+            </p>
+
+            <div class="share-form">
+                <label class="field-group">
+                    <span>好友称呼（可选）</span>
+                    <input type="text" id="share-to-input" maxlength="24" placeholder="例如：Alex / 小夏 / 亲爱的老友">
+                </label>
+                <label class="field-group">
+                    <span>明信片背面专属祝福语（可选）</span>
+                    <textarea id="share-msg-input" rows="3" maxlength="90" placeholder="例如：在墨尔本 28°C 的晚风里，把南十字星与咖啡香一起寄给你，圣诞快乐！"></textarea>
+                </label>
+                <div class="share-preview-url">
+                    <input type="text" id="share-url-output" readonly aria-label="专属分享链接">
+                    <button type="button" class="primary-btn compact-btn" id="btn-copy-share">📋 复制链接</button>
+                </div>
+            </div>
+
+            <div class="modal-footer share-actions">
+                <button type="button" class="secondary-btn" id="btn-preview-postcard">✨ 立即翻看定制明信片背面</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help & Easter Eggs Modal -->
+    <div id="help-modal" class="modal-overlay" hidden>
+        <div class="modal-backdrop" data-close-modal="help-modal"></div>
+        <div class="modal-card">
+            <button type="button" class="modal-close" data-close-modal="help-modal" aria-label="关闭">✕</button>
+            <div class="modal-badge">SOUTHERN HEMISPHERE EDITION</div>
+            <h2>墨尔本盛夏互动圣诞树</h2>
+            <p class="modal-lead">
+                在 12 月的墨尔本，没有鹅毛大雪，只有 28°C 的盛夏晚风、桉树与金合欢、南十字星、三风格收藏明信片和叮当作响的复古电车。
+            </p>
+
+            <div class="modal-grid">
+                <div class="modal-section">
+                    <h3>🎨 三风格精绘明信片与墨尔本彩蛋</h3>
+                    <ul>
+                        <li><strong>🎨 复古旅行海报</strong>：弗林德斯车站电车、布莱顿彩虹小屋、雅拉河畔天际线</li>
+                        <li><strong>🌸 暖调水彩手绘</strong>：巷弄 Flat White 咖啡、树梢考拉金合欢、圣基尔达小企鹅</li>
+                        <li><strong>✨ 孔版印刷胶片</strong>：南十字星夜空、七角联邦星与蓝花楹圣诞花环</li>
+                        <li><strong>↻ 3D 翻面与防遮拦</strong>：展开特写时粒子自动退散成光环，点击卡片即可翻转查看澳洲邮票与背面祝福</li>
+                        <li><strong>🚋 复古叮叮电车 &amp; 一日四季</strong>：点击电车敲响铜铃，一键切换落日/星夜/阵雨/烟花</li>
+                    </ul>
+                </div>
+
+                <div class="modal-section">
+                    <h3>🖐️ 手势与快捷交互</h3>
+                    <ul>
+                        <li><strong>✊ 握拳 / <kbd>T</kbd></strong>：所有粒子与装饰聚合成圣诞树</li>
+                        <li><strong>🖐️ 张开手掌 / <kbd>S</kbd></strong>：炸裂成盛夏星云，移动手掌控制旋转</li>
+                        <li><strong>🤏 捏合手指 / <kbd>F</kbd></strong>：展开明信片特写，<kbd>←</kbd><kbd>→</kbd> 切卡，<kbd>R</kbd> 翻面</li>
+                        <li><strong>✌️ 比耶手势 / <kbd>W</kbd></strong>：切换“一日四季”天气并绽放烟花</li>
+                        <li><strong>🎁 定制分享</strong>：点击「定制分享」即可生成带好友名字与祝福语的专属链接</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="primary-btn" data-close-modal="help-modal">进入墨尔本圣诞夜 ✨</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
