@@ -157,6 +157,8 @@ function openPostcardsMode() {
     setMode('FOCUS', card, 'postcard');
 }
 
+let gesturePhotoIndex = -1;
+
 function openPhotosMode() {
     const photos = getUserPhotos();
     if (!photos.length) {
@@ -166,6 +168,19 @@ function openPhotosMode() {
     const current = getFocusedCardObject();
     const card = (current && current.kind === 'photo') ? current : photos[0];
     setMode('FOCUS', card, 'photo');
+}
+
+/** 摄像头 🤏 捏合手势：优先顺次展示相册照片（松开再捏自动切下一张），无照片时兜底展示明信片 */
+function openGesturePhotoFocus() {
+    const photos = getUserPhotos();
+    if (photos.length > 0) {
+        const wasFocused = STATE.mode === 'FOCUS' && STATE.focusKind === 'photo';
+        gesturePhotoIndex = (gesturePhotoIndex + 1) % photos.length;
+        setMode('FOCUS', photos[gesturePhotoIndex], 'photo');
+        if (wasFocused) playCardFlip();
+    } else {
+        openPostcardsMode();
+    }
 }
 
 function stepCard(delta) {
@@ -465,7 +480,7 @@ function boot() {
     buildMelbournePostcards();
 
     configureGestureCallbacks({
-        onModeChange: (m) => (m === 'FOCUS' ? openPostcardsMode() : setMode(m)),
+        onModeChange: (m) => (m === 'FOCUS' ? openGesturePhotoFocus() : setMode(m)),
         onCycleWeather: () => cycleWeather(),
         onStatus: (s) => setGestureStatus(s),
     });

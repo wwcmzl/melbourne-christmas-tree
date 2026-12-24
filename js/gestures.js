@@ -4,7 +4,7 @@
  * - 支持 4 种直觉手势：
  *   ✊ 握拳 → 聚合成墨尔本圣诞树 (TREE)
  *   🖐️ 张开手掌 → 炸裂成盛夏星云 (SCATTER) + 手掌移动控制旋转
- *   🤏 捏合手指 → 随机抓取并放大一张墨尔本明信片 (FOCUS)
+ *   🤏 捏合手指 → 放大展示相册照片（松开再捏自动切换下一张；若无照片则兜底展示明信片）
  *   ✌️ 比耶手势 → 切换墨尔本「一日四季」天气并绽放烟花
  */
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
@@ -28,6 +28,8 @@ let stream = null;
 let rafId = null;
 let lastVideoTime = -1;
 let lastWeatherSwitchAt = 0;
+let wasPinching = false;
+let lastPinchTriggerAt = 0;
 
 let callbacks = {
     onModeChange: () => {},
@@ -74,6 +76,8 @@ export async function startGestures() {
         await video.play();
         callbacks.onStatus('已就绪 · 伸出手掌试试');
         lastVideoTime = -1;
+        wasPinching = false;
+        lastPinchTriggerAt = 0;
         loop();
         return true;
     } catch (err) {
@@ -86,6 +90,7 @@ export async function startGestures() {
 export function stopGestures() {
     STATE.hand.enabled = false;
     STATE.hand.detected = false;
+    wasPinching = false;
 
     if (rafId) {
         cancelAnimationFrame(rafId);
@@ -162,6 +167,10 @@ function handleResult(result) {
     // ✌️ 比耶：食指与中指伸展，无名指与小指弯曲
     const isVictory = dIndex > 1.72 && dMiddle > 1.72 && dRing < 1.38 && dPinky < 1.32 && pinch > 0.45;
     const g = CONFIG.gestures;
+    const isPinching = pinch < g.pinchRatio;
+    if (!isPinching) {
+        wasPinching = false;
+    }
 
     if (isVictory) {
         const now = performance.now();
@@ -173,9 +182,14 @@ function handleResult(result) {
     } else if (avgExt < g.fistExtensionRatio) {
         if (STATE.mode !== 'TREE') callbacks.onModeChange('TREE');
         callbacks.onStatus('✊ 握拳 · 聚合成圣诞树');
-    } else if (pinch < g.pinchRatio) {
-        if (STATE.mode !== 'FOCUS') callbacks.onModeChange('FOCUS');
-        callbacks.onStatus('🤏 捏合 · 聚焦墨尔本明信片');
+    } else if (isPinching) {
+        const now = performance.now();
+        if (STATE.mode !== 'FOCUS' || (!wasPinching && now - lastPinchTriggerAt > 1100)) {
+            lastPinchTriggerAt = now;
+            wasPinching = true;
+            callbacks.onModeChange('FOCUS');
+        }
+        callbacks.onStatus('🤏 捏合 · 展示相册照片（松开再捏切下一张）');
     } else if (avgExt > g.openExtensionRatio) {
         if (STATE.mode !== 'SCATTER') callbacks.onModeChange('SCATTER');
         callbacks.onStatus('🖐️ 张开 · 盛夏星云旋转');
