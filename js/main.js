@@ -27,6 +27,11 @@ import {
     buildMelbournePostcards,
     refreshPersonalizationOnCards,
     addUserPhotoFiles,
+    updateUserPhotoMeta,
+    removeUserPhoto,
+    getPostcards,
+    getUserPhotos,
+    getCardsByKind,
     pickCardByOffset,
     updateMelbournePostcards,
 } from './photos.js';
@@ -36,6 +41,11 @@ import {
     stopGestures,
 } from './gestures.js';
 import {
+    MUSIC_TRACK_IDS,
+    getTrackInfo,
+    setMusicTrack,
+    setMusicVolume,
+    loadCustomAudioFile,
     playTramBell,
     playCardFlip,
     playShimmer,
@@ -51,6 +61,11 @@ import {
     syncFlipButtonUI,
     syncWeatherUI,
     syncActionActive,
+    syncPhotoCountBadge,
+    syncMusicUI,
+    toggleMusicPanel,
+    openEmptyPhotosModal,
+    openEditPhotoModalUI,
     setGestureStatus,
     showToast,
     setUIHidden,
@@ -66,9 +81,15 @@ function parseUrlPersonalization() {
     const to = (params.get('to') || '').trim().slice(0, 28);
     const msg = (params.get('msg') || '').trim().slice(0, 100);
     const tree = (params.get('tree') || '').trim().toLowerCase();
+    const song = (params.get('song') || '').trim();
+
     STATE.personalization = { to, msg };
     if (TREE_STYLE_ORDER.includes(tree)) {
         STATE.treeStyle = tree;
+    }
+    if (MUSIC_TRACK_IDS.includes(song)) {
+        STATE.musicTrack = song;
+        setMusicTrack(song, false);
     }
 }
 
@@ -84,14 +105,32 @@ function getFocusedCardObject() {
     return photoCards.find((c) => c.mesh === STATE.focusTarget) || null;
 }
 
-function setMode(newMode, explicitCard = null) {
+function setMode(newMode, explicitCard = null, explicitKind = null) {
     const prev = STATE.mode;
+    const prevKind = STATE.focusKind;
     STATE.mode = newMode;
 
     if (newMode === 'FOCUS') {
         STATE.cardFlipped = false;
-        const card = explicitCard || getFocusedCardObject() || photoCards[0] || null;
-        STATE.focusTarget = card ? card.mesh : null;
+        const targetKind = explicitCard?.kind || explicitKind || STATE.focusKind || 'postcard';
+        STATE.focusKind = targetKind;
+
+        const pool = getCardsByKind(targetKind);
+        const current = getFocusedCardObject();
+        const card = explicitCard
+            || (current && current.kind === targetKind ? current : null)
+            || pool[0]
+            || null;
+
+        if (!card) {
+            STATE.mode = 'TREE';
+            STATE.focusTarget = null;
+            syncModeUI('TREE');
+            if (targetKind === 'photo') openEmptyPhotosModal();
+            return;
+        }
+
+        STATE.focusTarget = card.mesh;
         syncModeUI('FOCUS', card);
     } else {
         STATE.cardFlipped = false;
@@ -99,16 +138,36 @@ function setMode(newMode, explicitCard = null) {
         syncModeUI(newMode);
     }
 
-    if (prev !== newMode) {
+    if (prev !== newMode || (newMode === 'FOCUS' && prevKind !== STATE.focusKind)) {
         playShimmer(newMode !== 'TREE');
     }
 }
 
+function openPostcardsMode() {
+    const postcards = getPostcards();
+    if (!postcards.length) return;
+    const current = getFocusedCardObject();
+    const card = (current && current.kind === 'postcard') ? current : postcards[0];
+    setMode('FOCUS', card, 'postcard');
+}
+
+function openPhotosMode() {
+    const photos = getUserPhotos();
+    if (!photos.length) {
+        openEmptyPhotosModal();
+        return;
+    }
+    const current = getFocusedCardObject();
+    const card = (current && current.kind === 'photo') ? current : photos[0];
+    setMode('FOCUS', card, 'photo');
+}
+
 function stepCard(delta) {
-    if (!photoCards.length) return;
-    const next = pickCardByOffset(STATE.focusTarget, delta);
+    const kind = STATE.focusKind || 'postcard';
+    const next = pickCardByOffset(STATE.focusTarget, delta, kind);
     if (!next) return;
     STATE.mode = 'FOCUS';
+    STATE.focusKind = kind;
     STATE.cardFlipped = false;
     STATE.focusTarget = next.mesh;
     syncModeUI('FOCUS', next);
@@ -125,14 +184,57 @@ function toggleFlip() {
 function applyPersonalPreview(to, msg) {
     refreshPersonalizationOnCards(to, msg);
     applyHeaderPersonalization();
-    if (photoCards.length) {
+    const postcards = getPostcards();
+    if (postcards.length) {
         STATE.mode = 'FOCUS';
-        STATE.focusTarget = photoCards[0].mesh;
+        STATE.focusKind = 'postcard';
+        STATE.focusTarget = postcards[0].mesh;
         STATE.cardFlipped = true;
-        syncModeUI('FOCUS', photoCards[0]);
+        syncModeUI('FOCUS', postcards[0]);
         playCardFlip();
         showToast(to ? `✨ 已为 ${to} 印好专属墨尔本明信片背面` : '✨ 已更新明信片背面祝福');
     }
+}
+
+function openEditPhotoModal() {
+    const card = getFocusedCardObject();
+    if (card && card.kind === 'photo') {
+        openEditPhotoModalUI(card);
+    }
+}
+
+function savePhotoMeta(cardId, newTitle, newNote) {
+    const updated = updateUserPhotoMeta(cardId, newTitle, newNote);
+    if (!updated) return;
+    if (STATE.mode === 'FOCUS' && STATE.focusTarget === updated.mesh) {
+        syncModeUI('FOCUS', updated);
+    }
+    playCardFlip();
+    showToast(`✏️ 照片已更新为《${updated.title}》`);
+}
+
+function deleteCurrentPhoto() {
+    const card = getFocusedCardObject();
+    if (!card || card.kind !== 'photo') return;
+
+    const photosBefore = getUserPhotos();
+    const idx = photosBefore.findIndex((p) => p.id === card.id);
+    const removedTitle = card.title;
+    removeUserPhoto(card.id);
+    syncPhotoCountBadge();
+
+    const remaining = getUserPhotos();
+    if (remaining.length > 0) {
+        const nextCard = remaining[Math.min(idx, remaining.length - 1)];
+        STATE.mode = 'FOCUS';
+        STATE.focusKind = 'photo';
+        STATE.cardFlipped = false;
+        STATE.focusTarget = nextCard.mesh;
+        syncModeUI('FOCUS', nextCard);
+    } else {
+        setMode('TREE');
+    }
+    showToast(`🗑️ 已将《${removedTitle}》移出照片相册`);
 }
 
 function setWeather(weatherId) {
@@ -180,27 +282,59 @@ async function toggleGestures(forceState = null) {
     }
 }
 
-function toggleMusic() {
+function selectMusicTrack(trackId, autoPlay = true) {
+    const ok = setMusicTrack(trackId, autoPlay);
+    if (!ok) return;
+    STATE.musicTrack = trackId;
+    if (autoPlay) STATE.musicPlaying = true;
+    syncMusicUI();
+    const info = getTrackInfo(trackId);
+    showToast(`🎵 正在播放：${info.icon} ${info.title}`);
+}
+
+function toggleMusicPlayback() {
     STATE.musicPlaying = !STATE.musicPlaying;
-    syncActionActive('btn-music', STATE.musicPlaying);
     if (STATE.musicPlaying) {
         startMusicBox();
-        showToast('🎵 墨尔本盛夏圣诞八音盒已开启');
+        const info = getTrackInfo(STATE.musicTrack);
+        showToast(`🎵 已开启：${info.icon} ${info.title}`);
     } else {
         stopMusicBox();
         showToast('🔇 音乐盒已暂停');
     }
+    syncMusicUI();
+}
+
+function setVolume(vol) {
+    STATE.musicVolume = vol;
+    setMusicVolume(vol);
+}
+
+function uploadCustomMusic(file) {
+    const name = loadCustomAudioFile(file);
+    if (!name) return;
+    STATE.musicTrack = 'custom';
+    STATE.musicPlaying = true;
+    syncMusicUI();
+    showToast(`🎧 已导入本地音乐《${name}》并开始播放`);
 }
 
 function uploadPhotos(files) {
-    const added = addUserPhotoFiles(files);
-    if (added > 0) {
-        showToast(`📸 已将 ${added} 张照片挂上墨尔本圣诞树！`);
-        playShimmer(true);
+    const count = addUserPhotoFiles(files, (addedCards) => {
+        syncPhotoCountBadge();
+        if (addedCards.length > 0) {
+            const firstNew = addedCards[0];
+            setMode('FOCUS', firstNew, 'photo');
+            showToast(`📸 已将 ${addedCards.length} 张照片挂入「我的照片」独立相册！`);
+            playShimmer(true);
+        }
+    });
+    if (count === 0) {
+        showToast('⚠️ 请选择 JPG / PNG / WebP 格式的图片文件');
     }
 }
 
-/** 鼠标交互：特写态微倾斜视差 / 点击聚焦明信片 3D 翻面 / 点击电车响铃 / 点空白返回 */
+/** 鼠标交互：特写态微倾斜视差 / 点击聚焦卡片 3D 翻面 / 点击电车响铃 / 点空白返回 */
 function setupCanvasInteractions() {
     const dom = renderer.domElement;
 
@@ -230,16 +364,14 @@ function setupCanvasInteractions() {
             if (obj.userData.photoCard) {
                 const card = obj.userData.photoCard;
                 if (STATE.mode === 'FOCUS' && STATE.focusTarget === card.mesh) {
-                    // 点击当前特写明信片直接 3D 翻面看背面祝福！
                     toggleFlip();
                 } else {
-                    setMode('FOCUS', card);
+                    setMode('FOCUS', card, card.kind);
                 }
                 return;
             }
         }
 
-        // 在特写状态下点击背景空白，丝滑返回圣诞树
         if (STATE.mode === 'FOCUS') {
             setMode('TREE');
         }
@@ -248,14 +380,16 @@ function setupCanvasInteractions() {
 
 function setupKeyboardShortcuts() {
     window.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
         const key = e.key.toLowerCase();
         if (key === '1') setTreeStyle('city');
         else if (key === '2') setTreeStyle('langham');
         else if (key === '3') setTreeStyle('botanical');
         else if (key === 't') setMode('TREE');
         else if (key === 's') setMode('SCATTER');
-        else if (key === 'f') setMode('FOCUS');
+        else if (key === 'f') openPostcardsMode();
+        else if (key === 'p') openPhotosMode();
+        else if (key === 'm') toggleMusicPanel();
         else if (key === 'r' && STATE.mode === 'FOCUS') toggleFlip();
         else if (e.key === 'ArrowRight' && STATE.mode === 'FOCUS') stepCard(1);
         else if (e.key === 'ArrowLeft' && STATE.mode === 'FOCUS') stepCard(-1);
@@ -267,6 +401,7 @@ function setupKeyboardShortcuts() {
             fireFirework();
         } else if (key === 'escape') {
             document.querySelectorAll('.modal-overlay').forEach((m) => { m.hidden = true; });
+            toggleMusicPanel(false);
             if (STATE.mode === 'FOCUS') setMode('TREE');
         }
     });
@@ -311,22 +446,30 @@ function boot() {
     buildMelbournePostcards();
 
     configureGestureCallbacks({
-        onModeChange: (m) => setMode(m),
+        onModeChange: (m) => (m === 'FOCUS' ? openPostcardsMode() : setMode(m)),
         onCycleWeather: () => cycleWeather(),
         onStatus: (s) => setGestureStatus(s),
     });
 
     initUI({
         setMode,
+        openPostcardsMode,
+        openPhotosMode,
         setTreeStyle,
         stepCard,
         toggleFlip,
         applyPersonalPreview,
+        openEditPhotoModal,
+        savePhotoMeta,
+        deleteCurrentPhoto,
         setWeather,
         ringTram,
         fireFirework,
         toggleGestures,
-        toggleMusic,
+        selectMusicTrack,
+        toggleMusicPlayback,
+        setVolume,
+        uploadCustomMusic,
         uploadPhotos,
     });
 
@@ -334,6 +477,7 @@ function boot() {
     setupKeyboardShortcuts();
     syncTreeStyleUI(STATE.treeStyle, false);
     syncModeUI(STATE.mode);
+    syncMusicUI();
 
     animate();
 
@@ -341,9 +485,10 @@ function boot() {
         setTimeout(() => {
             hideLoader();
             const to = STATE.personalization?.to;
+            const songInfo = getTrackInfo(STATE.musicTrack);
             showToast(
                 to
-                    ? `🎄 ${to}，来自墨尔本盛夏的圣诞祝福已送达！`
+                    ? `🎄 ${to}，来自墨尔本盛夏的圣诞祝福已送达！（点底部「🎵 音乐盒」可收听${songInfo.title.split('·')[0].trim()}）`
                     : '🌅 欢迎来到墨尔本盛夏圣诞夜 · 37.81°S'
             );
         }, 380);

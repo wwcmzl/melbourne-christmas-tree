@@ -148,10 +148,11 @@ export const CONFIG = {
 
 export const STATE = {
     mode: 'TREE',              // 'TREE' | 'SCATTER' | 'FOCUS'
+    focusKind: 'postcard',     // 'postcard' | 'photo' — 明信片与我的照片完全独立浏览
     treeStyle: 'city',         // 'city' | 'langham' | 'botanical'
     weather: 'sunset',         // keyof MELBOURNE_THEMES
-    focusTarget: null,         // THREE.Object3D (Polaroid mesh)
-    cardFlipped: false,        // 特写模式下是否已翻到澳洲明信片背面
+    focusTarget: null,         // THREE.Object3D (Postcard or Polaroid photo mesh)
+    cardFlipped: false,        // 特写模式下是否已翻面（明信片背面祝福 / 照片背面手记）
     pointerTilt: { x: 0, y: 0 }, // 鼠标在特写态下的 3D 烫金视差倾角
     personalization: { to: '', msg: '' }, // URL 参数或用户定制的收件人名字与祝福语
     userControllingCamera: false,
@@ -169,6 +170,8 @@ export const STATE = {
     tramBoost: 0,
     uiHidden: false,
     musicPlaying: false,
+    musicTrack: 'silentNight', // 当前选中的音乐盒曲目 ID 或 'custom'
+    musicVolume: 0.78,
 };
 
 export function detectQuality() {

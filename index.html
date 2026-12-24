@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Melbourne Summer Christmas Tree · 墨尔本南半球互动圣诞树</title>
-    <meta name="description" content="南半球盛夏专属的墨尔本 3D 互动粒子圣诞树：三风格精绘明信片与 3D 翻面祝福、桉树金合欢、七角联邦星、南十字星、复古叮叮电车与 AI 手势控制。">
+    <meta name="description" content="南半球盛夏专属的墨尔本 3D 互动圣诞树：三款墨尔本圣诞树、精雕雅拉河六大地标、独立明信片与拍立得照片相册、可选曲目音乐盒与好友专属定制链接。">
     <meta name="theme-color" content="#071024">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,8 +37,8 @@
     <div id="drop-overlay" hidden>
         <div class="drop-card">
             <div class="drop-icon">📸</div>
-            <h3>松开即可将照片挂上墨尔本圣诞树</h3>
-            <p>支持 JPG / PNG / WebP 多张照片，自动添加墨尔本暖调胶片相框</p>
+            <h3>松开即可挂入「我的照片」独立相册</h3>
+            <p>支持 JPG / PNG / WebP 多张照片，独立拉丝银拍立得相框，绝不覆盖墨尔本明信片</p>
         </div>
     </div>
 
@@ -70,21 +70,54 @@
         </div>
     </aside>
 
-    <!-- Active Postcard Focus Toolbar (Interactive, with 3-style badge, flip, prev/next) -->
+    <!-- Active Postcard / Photo Focus Toolbar -->
     <div id="focus-caption" class="focus-caption hud-element" hidden>
         <div class="focus-meta-row">
             <span class="focus-style-badge" id="focus-style">🎨 复古旅行海报</span>
-            <span class="focus-counter" id="focus-counter">1 / 8</span>
+            <span class="focus-counter" id="focus-counter">明信片 1 / 8</span>
         </div>
-        <h3 id="focus-title">Flinders St Station</h3>
-        <p id="focus-sub">37.818°S · 移动鼠标感受烫金光影，点击卡片翻看背面祝福</p>
+        <h3 id="focus-title">钟楼暮色 · 叮叮电车</h3>
+        <p id="focus-sub">Flinders St Station · 点击卡片或下方按钮翻看背面祝福</p>
         <div class="focus-controls">
-            <button type="button" class="focus-btn" id="btn-card-prev" title="上一张明信片 (←)">← 上一张</button>
-            <button type="button" class="focus-btn focus-btn-primary" id="btn-card-flip" title="3D 翻转查看澳洲明信片背面祝福 (R)">↻ 翻看背面祝福</button>
-            <button type="button" class="focus-btn" id="btn-card-next" title="下一张明信片 (→)">下一张 →</button>
+            <button type="button" class="focus-btn" id="btn-card-prev" title="上一张 (←)">← 上一张</button>
+            <button type="button" class="focus-btn focus-btn-primary" id="btn-card-flip" title="3D 翻转查看背面 (R)">↻ 翻看背面祝福</button>
+            <button type="button" class="focus-btn focus-btn-accent" id="btn-photo-edit" hidden title="修改照片标题与背面手记">✏️ 改名/备注</button>
+            <button type="button" class="focus-btn" id="btn-photo-add" hidden title="继续添加我的照片">➕ 传照片</button>
+            <button type="button" class="focus-btn focus-btn-danger" id="btn-photo-delete" hidden title="从圣诞树移出当前照片">🗑️ 移出</button>
+            <button type="button" class="focus-btn" id="btn-card-next" title="下一张 (→)">下一张 →</button>
             <button type="button" class="focus-btn" id="btn-card-close" title="返回圣诞树 (Esc)">✕ 返回</button>
         </div>
     </div>
+
+    <!-- Floating Music Box Track Selector Popover -->
+    <section id="music-panel" class="music-panel hud-element" hidden aria-label="墨尔本盛夏音乐盒选曲">
+        <div class="music-panel-header">
+            <div class="music-panel-title">
+                <span>🎵 墨尔本盛夏音乐盒</span>
+                <small id="music-now-playing">已暂停 · 请选择曲目</small>
+            </div>
+            <div class="music-header-actions">
+                <button type="button" class="focus-btn focus-btn-primary" id="btn-music-play-toggle">▶ 播放</button>
+                <button type="button" class="music-close-btn" id="btn-music-close" aria-label="关闭选曲面板">✕</button>
+            </div>
+        </div>
+
+        <div class="music-track-list" id="music-track-list" role="listbox" aria-label="内置圣诞八音盒曲目"></div>
+
+        <div class="music-custom-bar">
+            <label class="music-upload-btn" title="从本机导入 MP3 / WAV / M4A / OGG 音乐循环播放">
+                <span>📂 导入本地音乐 (MP3 / WAV)</span>
+                <input type="file" id="music-file-input" accept="audio/*" hidden>
+            </label>
+            <button type="button" class="music-custom-chip" id="btn-music-custom-play" hidden></button>
+        </div>
+
+        <div class="music-volume-row">
+            <span class="vol-ico">🔈</span>
+            <input type="range" id="music-volume" min="0" max="100" value="78" aria-label="音乐盒音量">
+            <span class="vol-val" id="music-volume-val">78%</span>
+        </div>
+    </section>
 
     <!-- Bottom Floating Controls Dock -->
     <nav class="dock-wrapper hud-element" id="dock-wrapper" aria-label="墨尔本圣诞树控制栏">
@@ -96,8 +129,11 @@
                 <button type="button" class="dock-btn" data-mode="SCATTER" id="btn-mode-scatter" title="散开为盛夏星云 (快捷键 S)">
                     <span class="ico">✨</span><span>星云</span>
                 </button>
-                <button type="button" class="dock-btn" data-mode="FOCUS" id="btn-mode-focus" title="展开三风格精绘墨尔本明信片 (快捷键 F)">
+                <button type="button" class="dock-btn" data-mode="FOCUS" data-focus-kind="postcard" id="btn-mode-postcards" title="浏览 8 张精绘墨尔本明信片 (快捷键 F)">
                     <span class="ico">🖼️</span><span>明信片</span>
+                </button>
+                <button type="button" class="dock-btn" data-mode="FOCUS" data-focus-kind="photo" id="btn-mode-photos" title="独立浏览我上传的拍立得照片 (快捷键 P)">
+                    <span class="ico">📸</span><span>照片</span><span class="pill-count" id="photo-count-badge" hidden>0</span>
                 </button>
             </div>
 
@@ -129,14 +165,14 @@
             <button type="button" class="action-btn" id="btn-gesture" title="开启摄像头 AI 手势识别 (MediaPipe)">
                 📷 手势控制
             </button>
-            <button type="button" class="action-btn" id="btn-music" title="开启/关闭盛夏音乐盒">
-                🎵 音乐盒
+            <button type="button" class="action-btn" id="btn-music" title="打开音乐盒选择圣诞曲目或导入本地音乐 (快捷键 M)">
+                🎵 <span id="btn-music-label">音乐盒 ▾</span>
             </button>
-            <label class="action-btn" title="上传自己的墨尔本照片挂在树上">
-                📸 挂照片
+            <label class="action-btn" title="上传自己的照片挂进独立「照片」拍立得相册">
+                📤 传照片
                 <input type="file" id="photo-input" multiple accept="image/*" hidden>
             </label>
-            <button type="button" class="action-btn" id="btn-share" title="生成写有好友名字与祝福的专属分享链接">
+            <button type="button" class="action-btn" id="btn-share" title="为每位朋友生成各自独立的专属定制链接">
                 🎁 定制分享
             </button>
             <button type="button" class="action-btn" id="btn-snapshot" title="保存当前画面为高清贺卡 PNG">
@@ -148,7 +184,7 @@
         </div>
 
         <div class="hint-bar">
-            拖拽旋转 · 滚轮缩放 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切换三款墨尔本圣诞树 · 点击明信片特写与 3D 翻面 · 点击电车响铃 · <kbd>H</kbd> 隐藏界面
+            拖拽旋转 · 滚轮缩放 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切树 · <kbd>F</kbd> 明信片 · <kbd>P</kbd> 照片 · <kbd>M</kbd> 音乐盒 · <kbd>H</kbd> 隐藏界面
         </div>
     </nav>
 
@@ -164,7 +200,52 @@
         </div>
         <div class="webcam-meta">
             <span id="gesture-status">正在加载手势模型…</span>
-            <span id="gesture-debug">✊树 · 🖐星云 · 🤏照片 · ✌️四季</span>
+            <span id="gesture-debug">✊树 · 🖐星云 · 🤏明信片 · ✌️四季</span>
+        </div>
+    </div>
+
+    <!-- Empty Photos Album Prompt Modal -->
+    <div id="photo-empty-modal" class="modal-overlay" hidden>
+        <div class="modal-backdrop" data-close-modal="photo-empty-modal"></div>
+        <div class="modal-card share-card">
+            <button type="button" class="modal-close" data-close-modal="photo-empty-modal" aria-label="关闭">✕</button>
+            <div class="modal-badge">INDEPENDENT POLAROID PHOTO ALBUM</div>
+            <h2>📸 我的圣诞照片相册</h2>
+            <p class="modal-lead">
+                「照片」已与「墨尔本明信片」彻底分开！你上传的照片会装进专属的<strong>拉丝银拍立得相框</strong>挂在树上，不会覆盖任何一张墨尔本明信片，还能随时给每张照片改名字、写背面回忆手记。
+            </p>
+            <p class="modal-note">
+                🔒 隐私提示：照片仅在你的本地浏览器中渲染，不会上传到任何服务器；支持直接把图片拖进页面，或点击下方按钮选择多张照片。
+            </p>
+            <div class="modal-footer">
+                <button type="button" class="primary-btn" id="btn-empty-upload-trigger">📤 选择照片挂上圣诞树</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Uploaded Photo Name & Note Modal -->
+    <div id="photo-edit-modal" class="modal-overlay" hidden>
+        <div class="modal-backdrop" data-close-modal="photo-edit-modal"></div>
+        <div class="modal-card share-card">
+            <button type="button" class="modal-close" data-close-modal="photo-edit-modal" aria-label="关闭">✕</button>
+            <div class="modal-badge">EDIT POLAROID CAPTION</div>
+            <h2>✏️ 修改照片名称与背面手记</h2>
+            <p class="modal-lead">
+                自定义这张拍立得底部的照片标题和背面回忆手记，保存后会立即重新印在 3D 相片正反面上。
+            </p>
+            <div class="share-form">
+                <label class="field-group">
+                    <span>照片名称（最多 24 字）</span>
+                    <input type="text" id="photo-title-input" maxlength="24" placeholder="例如：圣基尔达海滩日落合影">
+                </label>
+                <label class="field-group">
+                    <span>拍立得背面回忆手记（可选，最多 96 字）</span>
+                    <textarea id="photo-note-input" rows="3" maxlength="96" placeholder="写下拍下这张照片时的时间、地点或心情…"></textarea>
+                </label>
+            </div>
+            <div class="modal-footer share-actions">
+                <button type="button" class="primary-btn" id="btn-photo-save-meta">✨ 保存并更新拍立得</button>
+            </div>
         </div>
     </div>
 
@@ -176,10 +257,28 @@
             <div class="modal-badge">PERSONALIZED MELBOURNE GIFT</div>
             <h2>🎁 定制好友专属圣诞链接</h2>
             <p class="modal-lead">
-                写下朋友的名字和一句墨尔本盛夏祝福，生成专属链接发给 TA——点开后首张明信片背面和页面标题都会自动印上你的专属心意！
+                写下朋友的名字与祝福，挑选默认展示的圣诞树和音乐盒曲目，生成独一无二的专属链接发给 TA！
             </p>
+            <div class="share-tip-box">
+                💡 <strong>发给多位朋友互不覆盖：</strong>所有定制内容都直接编码在各自的链接里，给朋友 A 和朋友 B 分别填写并复制，每人都会收到完全不同的专属链接。
+            </div>
 
             <div class="share-form">
+                <div class="share-select-grid">
+                    <label class="field-group">
+                        <span>默认圣诞树版本</span>
+                        <select id="share-tree-select">
+                            <option value="city">🏙️ 墨尔本地标树</option>
+                            <option value="langham">🌸 朗廷粉金玫瑰</option>
+                            <option value="botanical">🌿 桉树金合欢</option>
+                        </select>
+                    </label>
+                    <label class="field-group">
+                        <span>默认音乐盒曲目</span>
+                        <select id="share-song-select"></select>
+                    </label>
+                </div>
+
                 <label class="field-group">
                     <span>好友称呼（可选）</span>
                     <input type="text" id="share-to-input" maxlength="24" placeholder="例如：Alex / 小夏 / 亲爱的老友">
@@ -195,7 +294,8 @@
             </div>
 
             <div class="modal-footer share-actions">
-                <button type="button" class="secondary-btn" id="btn-preview-postcard">✨ 立即翻看定制明信片背面</button>
+                <button type="button" class="secondary-btn" id="btn-preview-postcard">✨ 翻看定制明信片背面</button>
+                <button type="button" class="secondary-btn ghost-btn" id="btn-share-reset">🔄 清空写给下一位朋友</button>
             </div>
         </div>
     </div>
@@ -208,29 +308,30 @@
             <div class="modal-badge">SOUTHERN HEMISPHERE EDITION</div>
             <h2>墨尔本盛夏互动圣诞树</h2>
             <p class="modal-lead">
-                在 12 月的墨尔本，没有鹅毛大雪，只有 28°C 的盛夏晚风、桉树与金合欢、南十字星、三风格收藏明信片和叮当作响的复古电车。
+                在 12 月的墨尔本，没有鹅毛大雪，只有 28°C 的盛夏晚风、精雕雅拉河六大地标、独立明信片与拍立得照片相册、可选曲目八音盒和叮当作响的复古电车。
             </p>
 
             <div class="modal-grid">
                 <div class="modal-section">
-                    <h3>🎨 三款墨尔本圣诞树与精雕建筑群</h3>
+                    <h3>🎨 三款圣诞树 · 明信片与照片分离</h3>
                     <ul>
-                        <li><strong>🏙️ 墨尔本地标树 (1)</strong>：致敬圣保罗大教堂前经典圣诞树——双层镂空金星、满树红丝绒蝴蝶结、澳网网球、AFL 橄榄球、AC/DC Lane 蓝白路牌与迷你地标挂件</li>
-                        <li><strong>🌸 朗廷粉金玫瑰 (2)</strong>：致敬墨尔本朗廷酒店经典粉金树——腮红粉牡丹玫瑰、香槟金星花、珠光银球与粉色大理石圆毯</li>
-                        <li><strong>🌿 桉树金合欢 (3)</strong>：南半球原生植物美学——银蓝桉树叶、澳洲国花金合欢、蓝花楹紫晶与七角联邦星</li>
-                        <li><strong>🏛️ 精雕雅拉河六大地标</strong>：弗林德斯车站穹顶与排钟、圣保罗大教堂三尖塔、艺术中心镂空塔裙、尤里卡金顶与 88 层悬空玻璃盒、维州州立图书馆八柱廊与王子桥</li>
-                        <li><strong>↻ 三风格明信片 &amp; 3D 翻面</strong>：展开特写自动触发防遮拦散景光环，点击卡片即可翻转查看澳洲邮票、邮戳与背面祝福</li>
+                        <li><strong>🏙️ 墨尔本地标树 (1)</strong>：真实 3D 层叠松枝树冠、双层镂空金星、红丝绒蝴蝶结、澳网网球、AFL 橄榄球、蓝白路牌与迷你地标挂件</li>
+                        <li><strong>🌸 朗廷粉金玫瑰 (2)</strong>：实体深绿松枝、腮红粉牡丹玫瑰、香槟金星花、珠光银球与粉色大理石圆毯</li>
+                        <li><strong>🌿 桉树金合欢 (3)</strong>：深翠防透穿内胆 + 微光星尘、银蓝桉树叶、金合欢、蓝花楹紫晶与七角联邦星</li>
+                        <li><strong>🖼️ 明信片 (F) vs 📸 照片 (P)</strong>：8 张墨尔本三风格精绘明信片（烫金框）与个人拍立得照片（银白框）独立分组浏览，上传照片绝不覆盖明信片，支持随时改名与写背面手记</li>
+                        <li><strong>🎵 可选曲目音乐盒 (M)</strong>：内置 5 首不同音色的圣诞八音盒曲目，并支持导入本地 MP3/WAV 音乐与音量调节</li>
                     </ul>
                 </div>
 
                 <div class="modal-section">
                     <h3>🖐️ 手势与快捷交互</h3>
                     <ul>
-                        <li><strong>✊ 握拳 / <kbd>T</kbd></strong>：所有粒子与装饰聚合成圣诞树</li>
-                        <li><strong>🖐️ 张开手掌 / <kbd>S</kbd></strong>：炸裂成盛夏星云，移动手掌控制旋转</li>
-                        <li><strong>🤏 捏合手指 / <kbd>F</kbd></strong>：展开明信片特写，<kbd>←</kbd><kbd>→</kbd> 切卡，<kbd>R</kbd> 翻面</li>
+                        <li><strong>✊ 握拳 / <kbd>T</kbd></strong>：聚合成圣诞树</li>
+                        <li><strong>🖐️ 张开手掌 / <kbd>S</kbd></strong>：散开为盛夏星云，移动手掌控制旋转</li>
+                        <li><strong>🤏 捏合手指 / <kbd>F</kbd></strong>：展开墨尔本明信片，<kbd>←</kbd><kbd>→</kbd> 切卡，<kbd>R</kbd> 翻面</li>
+                        <li><strong>📸 <kbd>P</kbd></strong>：打开「我的照片」独立拍立得相册</li>
                         <li><strong>✌️ 比耶手势 / <kbd>W</kbd></strong>：切换“一日四季”天气并绽放烟花</li>
-                        <li><strong>🎁 定制分享</strong>：点击「定制分享」即可生成带好友名字与祝福语的专属链接</li>
+                        <li><strong>🎁 定制分享</strong>：可为每位朋友分别定制称呼、祝福、圣诞树与音乐曲目，每人链接独立互不覆盖</li>
                     </ul>
                 </div>
             </div>

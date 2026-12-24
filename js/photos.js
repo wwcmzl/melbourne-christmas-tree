@@ -1,17 +1,17 @@
 /**
- * 高定墨尔本三维明信片画廊 (Three Distinct Art Styles + 3D Flip + Gold Foil + Anti-Occlusion)
+ * 墨尔本 3D 明信片画廊 & 独立拍立得照片相册引擎
  *
- * 三种截然不同的艺术质感风格：
- * 1. 🎨 复古澳洲旅行海报风 (1930s Art Deco Travel Poster): Flinders St / Brighton / Yarra River
- * 2. 🌸 宫崎骏暖调水彩手绘风 (Warm Watercolor & Gouache): Flat White / Wattle & Koala / St Kilda Pier
- * 3. ✨ 孔版印刷胶片噪点风 (Risograph & 35mm Film Nocturne): Southern Cross / Commonwealth Star
+ * 【双轨彻底分离设计】
+ * 1. kind = 'postcard' — 🖼️ 墨尔本三风格高定明信片（8 张常驻、绝不被上传照片覆盖）
+ *    - 复古澳洲旅行海报 / 宫崎骏暖调水彩 / 孔版印刷 35mm 夜景
+ *    - 依据每张插画实际画面精修中英双语诗意标题
+ *    - 立体香槟烫金外框 + 金色小挂夹 + 澳洲航空邮票/墨尔本邮戳/七角星火漆印背面
+ *    - 支持好友定制链接 (?to=&msg=) 独立印字
  *
- * 交互与实体工艺升级：
- * - 棉纸凹凸颗粒 bumpMap + 金属烫金立体外框 + 顶部迷你 3D 金色挂夹
- * - 真正独立设计的「澳洲航空明信片背面」（袋鼠金合欢邮票 + MELBOURNE VIC 3000 邮戳 + 每张卡专属祝福语 + URL ?to=&msg= 朋友定制彩蛋）
- * - 点击展开的明信片或按钮可丝滑 3D 翻转 180° 查看背面祝福
- * - 鼠标在特写视图移动时触发 3D 视差微倾，烫金边随光线流动反光
- * - 专属柔光追光灯照亮特写卡片正反两面，无阴影死角
+ * 2. kind = 'photo' — 📸 我的拍立得照片挂件（完全独立浏览、独立管理）
+ *    - 清爽珍珠白拍立得相纸 + 拉丝银色立体相框与银夹（与金色明信片一眼区分）
+ *    - 智能过滤 IMG_/微信图片 等无意义相机文件名，自动赋予墨尔本盛夏留影名
+ *    - 独立「照片背面手记」页面（无航空邮票），支持随时自定义修改照片名称与回忆备注、随时移出
  */
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
@@ -36,6 +36,7 @@ const _upAxis = new THREE.Vector3(0, 1, 0);
 let paperBumpTex = null;
 let focusStudioLight = null;
 let currentFlipAngle = 0;
+let userPhotoSeq = 0;
 
 export const ART_STYLES = {
     poster: {
@@ -67,13 +68,13 @@ export const ART_STYLES = {
     },
 };
 
+/** 依据每张插画实际绘制内容精修的 8 张墨尔本收藏明信片 */
 const MELBOURNE_POSTCARDS = [
     {
         id: 'flinders',
         style: 'poster',
-        image: 'assets/postcards/flinders.jpg',
-        title: 'Flinders St Station',
-        subtitle: '37.818°S · 弗林德斯车站与复古电车',
+        title: '钟楼暮色 · 叮叮电车',
+        subtitle: 'Flinders St Station · 铜绿穹顶与 35 路复古电车',
         stampCode: 'VIC 3000',
         backLines: [
             'Meet me under the clocks at twilight!',
@@ -85,9 +86,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'brighton',
         style: 'poster',
-        image: 'assets/postcards/brighton.jpg',
-        title: 'Brighton Bathing Boxes',
-        subtitle: '布莱顿彩虹海滩小屋 · 仲夏圣诞',
+        title: '彩虹小屋 · 盛夏海风',
+        subtitle: 'Brighton Beach · 彩条木屋、桉树花环与白帆',
         stampCode: 'VIC 3186',
         backLines: [
             'No snowballs here—just sunny waves!',
@@ -99,9 +99,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'yarra',
         style: 'poster',
-        image: 'assets/postcards/yarra.jpg',
-        title: 'Yarra River Twilight',
-        subtitle: '雅拉河畔灯火 · 尤里卡与艺术中心',
+        title: '雅拉星河 · 河畔烟火',
+        subtitle: 'Yarra River · 尤里卡金顶、艺术中心尖塔与王子桥',
         stampCode: 'VIC 3006',
         backLines: [
             'Gold reflections on the Yarra River.',
@@ -113,9 +112,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'coffee',
         style: 'watercolor',
-        image: 'assets/postcards/coffee.jpg',
-        title: 'Melbourne Flat White',
-        subtitle: '巷弄咖啡香 · 圣诞树拉花暖意',
+        title: '蓝石小巷 · 圣诞拉花',
+        subtitle: 'Laneway Flat White · 暖灯木桌与圣诞树拉花咖啡',
         stampCode: 'VIC 3000',
         backLines: [
             'One Flat White, extra holiday warmth.',
@@ -127,9 +125,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'wattle',
         style: 'watercolor',
-        image: 'assets/postcards/wattle.jpg',
-        title: 'Golden Wattle & Koala',
-        subtitle: '金合欢、银蓝桉树与树梢考拉',
+        title: '金合欢畔 · 瞌睡考拉',
+        subtitle: 'Eucalyptus & Koala · 银桉枝头、金合欢与红千层',
         stampCode: 'VIC 3777',
         backLines: [
             'Warm hugs from eucalyptus treetops!',
@@ -141,9 +138,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'stkilda',
         style: 'watercolor',
-        image: 'assets/postcards/stkilda.jpg',
-        title: 'St Kilda Pier Sunset',
-        subtitle: '圣基尔达海滨落日与归巢小企鹅',
+        title: '栈桥珊瑚霞 · 归巢企鹅',
+        subtitle: 'St Kilda Pier · 棕榈落日、海滨凉亭与小蓝企鹅',
         stampCode: 'VIC 3182',
         backLines: [
             'Coral skies & tiny penguins at dusk.',
@@ -155,9 +151,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'crux',
         style: 'riso',
-        image: 'assets/postcards/crux.jpg',
-        title: 'Southern Cross · Crux',
-        subtitle: '南十字星空下的仲夏守望',
+        title: '桉林仰望 · 南十字银河',
+        subtitle: 'Southern Cross · 孔版银河与南半球守望星夜',
         stampCode: '37.81° S',
         backLines: [
             'Guided by the Southern Cross tonight.',
@@ -169,9 +164,8 @@ const MELBOURNE_POSTCARDS = [
     {
         id: 'greeting',
         style: 'riso',
-        image: 'assets/postcards/greeting.jpg',
-        title: 'Merry Summer Xmas',
-        subtitle: '七角联邦星与蓝花楹圣诞花环',
+        title: '联邦七角星 · 仲夏花环',
+        subtitle: 'Commonwealth Star · 蓝花楹、金合欢与圣诞徽章',
         stampCode: 'MEL 2026',
         backLines: [
             'Season’s greetings from Down Under!',
@@ -182,12 +176,21 @@ const MELBOURNE_POSTCARDS = [
     },
 ];
 
-let hasUserUploaded = false;
+const FRIENDLY_PHOTO_TITLES = [
+    '墨尔本盛夏留影',
+    '南半球圣诞瞬间',
+    '雅拉河畔好时光',
+    '圣诞树下的记忆',
+    '盛夏晚风与你',
+    '墨城光影日记',
+    '南十字星夜纪念',
+    '十二月的暖阳',
+];
 
 export function buildMelbournePostcards() {
     paperBumpTex = createCottonPaperBumpTexture();
 
-    // 柔和侧向金属高光灯，专门用来勾勒明信片 3D 烫金外框与小金夹的流动光泽，绝不照射纸面过曝
+    // 柔和侧向金属高光灯，专门用来勾勒明信片/相框的立体边框光泽，绝不照射纸面过曝
     focusStudioLight = new THREE.PointLight(0xffe7b8, 0.0, 18, 1.8);
     scene.add(focusStudioLight);
 
@@ -196,14 +199,16 @@ export function buildMelbournePostcards() {
     MELBOURNE_POSTCARDS.forEach((item, index) => {
         const isHeroPersonalized = index === 0 && (personal.to || personal.msg);
         const customBackLines = isHeroPersonalized && personal.msg
-            ? wrapMessageLines(personal.msg)
+            ? wrapMessageLines(personal.msg, 'A special holiday note from Melbourne:')
             : item.backLines;
 
-        const frontTex = createPostcardFrontTexture(item, null);
+        const frontTex = createPostcardFrontTexture(item);
         const backTex = createPostcardBackTexture(item, customBackLines, personal.to);
 
         addCardMeshes(frontTex, backTex, {
             id: item.id,
+            kind: 'postcard',
+            frameTheme: 'gold',
             title: item.title,
             subtitle: item.subtitle,
             style: item.style,
@@ -215,78 +220,167 @@ export function buildMelbournePostcards() {
     layoutPhotoCards();
 }
 
-/** 更新所有（尤其是第 1 张）明信片背面的专属好友名字与祝福语 */
+/** 更新墨尔本明信片背面的专属好友名字与祝福语（绝不影响用户独立照片） */
 export function refreshPersonalizationOnCards(toName, customMsg) {
     STATE.personalization = { to: toName || '', msg: customMsg || '' };
-    photoCards.forEach((card, idx) => {
+    const postcards = getPostcards();
+    postcards.forEach((card, idx) => {
         if (!card.itemData) return;
-        const lines = (idx === 0 && customMsg) ? wrapMessageLines(customMsg) : card.itemData.backLines;
+        const lines = (idx === 0 && customMsg)
+            ? wrapMessageLines(customMsg, 'A special holiday note from Melbourne:')
+            : card.itemData.backLines;
         const newBack = createPostcardBackTexture(card.itemData, lines, toName);
-        const oldTex = card.backMat.map;
-        card.backMat.map = newBack;
-        card.backMat.emissiveMap = newBack;
-        card.backMat.needsUpdate = true;
-        if (oldTex && oldTex !== newBack) oldTex.dispose();
+        swapCardTexture(card.backMat, newBack);
     });
 }
 
-export function addUserPhotoFiles(files) {
-    const valid = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    if (!valid.length) return 0;
+/** 识别常见手机/微信自动文件名，自动美化为温暖可读的相片名称 */
+function inferFriendlyPhotoTitle(fileName, seq) {
+    const raw = (fileName || '').replace(/\.[^.]+$/, '').trim();
+    const looksAutoGenerated =
+        !raw ||
+        /^(img|dsc|dscn|pxl|mvimg|mmexport|wechat|wx_camera|screenshot|screen_shot|photo|pic|media|image|capture|snap|heic|tmp|file|微信图片|新建图片|未命名|屏幕截图)[_\-\s\da-f]*$/i.test(raw) ||
+        /^[\d_\-\s]+$/.test(raw) ||
+        /^[0-9a-f]{12,}$/i.test(raw) ||
+        /^\d{4}[-_]\d{2}[-_]\d{2}/.test(raw);
 
-    if (!hasUserUploaded) {
-        hasUserUploaded = true;
-        while (photoCards.length > 5) {
-            const removed = photoCards.pop();
-            mainGroup.remove(removed.mesh);
-        }
+    if (looksAutoGenerated) {
+        const base = FRIENDLY_PHOTO_TITLES[(seq - 1) % FRIENDLY_PHOTO_TITLES.length];
+        return seq <= FRIENDLY_PHOTO_TITLES.length ? base : `${base} #${seq}`;
     }
 
-    const personal = STATE.personalization || {};
+    return raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 22);
+}
 
-    valid.slice(0, 32).forEach((file) => {
+function formatPhotoDate(file) {
+    const d = file?.lastModified ? new Date(file.lastModified) : new Date();
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    return `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** 上传用户私人照片：独立成组（kind = 'photo'），绝不删除或混入 8 张墨尔本明信片 */
+export function addUserPhotoFiles(files, onComplete = null) {
+    const valid = Array.from(files || []).filter((f) => f.type && f.type.startsWith('image/'));
+    if (!valid.length) return 0;
+
+    const batch = valid.slice(0, 24);
+    let remaining = batch.length;
+    const addedCards = [];
+
+    batch.forEach((file) => {
         const url = URL.createObjectURL(file);
         const img = new Image();
         img.onload = () => {
-            const label = file.name.replace(/\.[^.]+$/, '').slice(0, 22) || 'Melbourne Memory';
+            userPhotoSeq += 1;
+            const title = inferFriendlyPhotoTitle(file.name, userPhotoSeq);
+            const dateLabel = formatPhotoDate(file);
+            const defaultNote = '把属于我们的珍贵瞬间装进拍立得，挂在这棵盛夏圣诞树上。';
+
             const customItem = {
-                id: `user-${Date.now()}`,
-                style: 'watercolor',
-                title: label,
-                subtitle: 'My Melbourne Christmas Memory',
-                stampCode: 'VIC 3000',
-                backLines: [
-                    'Captured in the Southern Hemisphere.',
-                    '把属于我们的墨尔本瞬间装进相框，',
-                    '挂在这棵不会融化的盛夏圣诞树上。',
-                    'Merry Christmas! 🎄☀️',
-                ],
+                id: `user-photo-${Date.now()}-${userPhotoSeq}`,
+                title,
+                dateLabel,
+                noteText: defaultNote,
+                subtitle: `${dateLabel} · 我的圣诞拍立得相片`,
             };
-            const frontTex = createPostcardFrontTexture(customItem, img, true);
-            const backTex = createPostcardBackTexture(customItem, customItem.backLines, personal.to);
+
+            const frontTex = createPolaroidPhotoFrontTexture(customItem, img);
+            const backTex = createPolaroidPhotoBackTexture(customItem);
             URL.revokeObjectURL(url);
-            addCardMeshes(frontTex, backTex, {
+
+            const card = addCardMeshes(frontTex, backTex, {
                 id: customItem.id,
+                kind: 'photo',
+                frameTheme: 'silver',
                 title: customItem.title,
                 subtitle: customItem.subtitle,
-                style: 'watercolor',
-                styleBadge: '📸 我的独家相片 · Film Polaroid',
+                noteText: customItem.noteText,
+                dateLabel: customItem.dateLabel,
+                style: 'polaroid',
+                styleBadge: '📸 我的拍立得相片 · Instant Polaroid',
                 itemData: customItem,
+                sourceImg: img,
             });
+            addedCards.push(card);
             layoutPhotoCards();
+
+            remaining -= 1;
+            if (remaining === 0 && typeof onComplete === 'function') {
+                onComplete(addedCards);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            remaining -= 1;
+            if (remaining === 0 && typeof onComplete === 'function') {
+                onComplete(addedCards);
+            }
         };
         img.src = url;
     });
 
-    return valid.length;
+    return batch.length;
+}
+
+/** 实时修改已上传照片的名称与背面回忆备注，并重绘 3D 正反两面贴图 */
+export function updateUserPhotoMeta(cardId, newTitle, newNote) {
+    const card = photoCards.find((c) => c.id === cardId && c.kind === 'photo');
+    if (!card) return null;
+
+    const cleanTitle = String(newTitle || '').trim().slice(0, 24) || card.title;
+    const cleanNote = String(newNote || '').trim().slice(0, 96);
+
+    card.title = cleanTitle;
+    card.noteText = cleanNote;
+    card.subtitle = `${card.dateLabel || 'DEC 2026'} · 我的圣诞拍立得相片`;
+    card.itemData.title = cleanTitle;
+    card.itemData.noteText = cleanNote;
+    card.itemData.subtitle = card.subtitle;
+
+    if (card.sourceImg) {
+        const nextFront = createPolaroidPhotoFrontTexture(card.itemData, card.sourceImg);
+        swapCardTexture(card.frontMat, nextFront);
+    }
+    const nextBack = createPolaroidPhotoBackTexture(card.itemData);
+    swapCardTexture(card.backMat, nextBack);
+
+    return card;
+}
+
+/** 从圣诞树中移出一张用户上传照片，释放贴图与几何体资源 */
+export function removeUserPhoto(cardId) {
+    const idx = photoCards.findIndex((c) => c.id === cardId && c.kind === 'photo');
+    if (idx < 0) return false;
+
+    const [removed] = photoCards.splice(idx, 1);
+    mainGroup.remove(removed.mesh);
+    removed.mesh.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+                if (m.map) m.map.dispose();
+                if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose();
+                m.dispose();
+            });
+        }
+    });
+    layoutPhotoCards();
+    return true;
+}
+
+function swapCardTexture(mat, nextTex) {
+    const oldTex = mat.map;
+    mat.map = nextTex;
+    mat.emissiveMap = nextTex;
+    mat.needsUpdate = true;
+    if (oldTex && oldTex !== nextTex) oldTex.dispose();
 }
 
 function addCardMeshes(frontTex, backTex, meta) {
-    // 外层定位容器（负责空间移动与朝向镜头）
     const root = new THREE.Group();
     root.rotation.order = 'YXZ';
 
-    // 内层卡片本体（负责 3D 翻面与鼠标微倾视差）
     const body = new THREE.Group();
     body.rotation.order = 'YXZ';
     root.add(body);
@@ -295,35 +389,36 @@ function addCardMeshes(frontTex, backTex, meta) {
     const cardH = 2.60;
     const cardD = 0.055;
 
-    // 立体香槟烫金外边框 (随鼠标微倾闪烁金属流光，克制自发光防过曝)
-    const goldFrameMat = new THREE.MeshStandardMaterial({
-        color: 0xd4a94e,
-        metalness: 0.90,
-        roughness: 0.22,
+    // 明信片用香槟烫金框；用户照片用清透拉丝银白框，在树上一眼即可区分
+    const isSilver = meta.frameTheme === 'silver';
+    const frameMat = new THREE.MeshStandardMaterial({
+        color: isSilver ? 0xdbe4ef : 0xd4a94e,
+        metalness: isSilver ? 0.82 : 0.90,
+        roughness: isSilver ? 0.26 : 0.22,
         envMapIntensity: 1.15,
-        emissive: 0x2b1b05,
+        emissive: isSilver ? 0x162230 : 0x2b1b05,
         emissiveIntensity: 0.14,
     });
-    const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(cardW, cardH, cardD), goldFrameMat);
+    const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(cardW, cardH, cardD), frameMat);
     body.add(frameMesh);
 
-    // 顶部精致 3D 小金夹挂环，增添实体文创挂件细节
+    // 顶部精致 3D 小挂夹
     const clipGroup = new THREE.Group();
     clipGroup.position.set(0, cardH / 2 + 0.06, 0);
-    const clipBar = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.09), goldFrameMat);
-    const clipRing = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.020, 8, 24), goldFrameMat);
+    const clipBar = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.09), frameMat);
+    const clipRing = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.020, 8, 24), frameMat);
     clipRing.position.y = 0.11;
     clipGroup.add(clipBar, clipRing);
     body.add(clipGroup);
 
-    // 正面：哑光博物馆棉纸材质（严格把峰值亮度压在 Bloom 阈值 0.80 以下，任意角度零泛白过曝！）
+    // 正面哑光棉纸/相纸材质（严格压在 Bloom 阈值之下，零过曝泛白）
     const faceGeo = new THREE.PlaneGeometry(cardW - 0.09, cardH - 0.09);
     const frontMat = new THREE.MeshStandardMaterial({
         map: frontTex,
         color: 0x22201d,
         bumpMap: paperBumpTex,
-        bumpScale: 0.008,
-        roughness: 0.95,
+        bumpScale: isSilver ? 0.004 : 0.008,
+        roughness: isSilver ? 0.88 : 0.95,
         metalness: 0.0,
         envMapIntensity: 0.05,
         emissive: 0xffffff,
@@ -334,7 +429,7 @@ function addCardMeshes(frontTex, backTex, meta) {
     frontMesh.position.z = cardD / 2 + 0.004;
     body.add(frontMesh);
 
-    // 背面：独立澳洲邮票/邮戳/手写祝福语页面（同样严格防 Bloom 泛白，正对镜头时每个字都像实体印刷般清晰！）
+    // 背面独立材质
     const backMat = new THREE.MeshStandardMaterial({
         map: backTex,
         color: 0x22201d,
@@ -372,52 +467,62 @@ function addCardMeshes(frontTex, backTex, meta) {
 }
 
 export function layoutPhotoCards() {
-    const n = photoCards.length;
-    if (!n) return;
-
     const h = CONFIG.tree.height;
     const baseR = CONFIG.tree.baseRadius;
-    const loops = Math.max(2, Math.min(3.2, n / 4));
 
-    photoCards.forEach((card, i) => {
-        const frac = (i + 0.5) / n;
-        const t = 0.16 + frac * 0.64;
-        const y = t * (h - 1.0) - (h - 1.0) / 2 + 0.55;
-        // 放置在立体松枝最外层梢端之外，确保拍立得永不被松枝穿模
-        const r = baseR * 0.94 * Math.pow(1.0 - t, 0.90) + 1.38;
-        const angle = frac * Math.PI * 2 * loops + 0.45;
+    const layoutGroup = (cards, angleOffset, rExtra, scatterRadiusBase) => {
+        const n = cards.length;
+        if (!n) return;
+        const loops = Math.max(2, Math.min(3.2, n / 4));
+        cards.forEach((card, i) => {
+            const frac = (i + 0.5) / n;
+            const t = 0.16 + frac * 0.64;
+            const y = t * (h - 1.0) - (h - 1.0) / 2 + 0.55;
+            const r = baseR * 0.94 * Math.pow(1.0 - t, 0.90) + rExtra;
+            const angle = frac * Math.PI * 2 * loops + angleOffset;
 
-        card.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+            card.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
 
-        const sr = 14.5 + (i % 3) * 3.8;
-        const sa = (i / n) * Math.PI * 2 + 0.3;
-        const sy = ((i % 4) - 1.5) * 3.4;
-        card.posScatter.set(Math.cos(sa) * sr, sy, Math.sin(sa) * sr);
+            const sr = scatterRadiusBase + (i % 3) * 3.6;
+            const sa = (i / n) * Math.PI * 2 + angleOffset;
+            const sy = ((i % 4) - 1.5) * 3.4;
+            card.posScatter.set(Math.cos(sa) * sr, sy, Math.sin(sa) * sr);
 
-        if (card.curPos.lengthSq() < 0.001) {
-            card.curPos.copy(card.posTree);
-            card.mesh.position.copy(card.curPos);
-        }
-    });
+            if (card.curPos.lengthSq() < 0.001) {
+                card.curPos.copy(card.posTree);
+                card.mesh.position.copy(card.curPos);
+            }
+        });
+    };
+
+    layoutGroup(getPostcards(), 0.45, 1.38, 14.5);
+    layoutGroup(getUserPhotos(), 0.45 + Math.PI * 0.62, 1.54, 16.2);
 }
 
-export function getCardIndex(mesh) {
-    return photoCards.findIndex((c) => c.mesh === mesh);
+export function getPostcards() {
+    return photoCards.filter((c) => c.kind === 'postcard');
 }
 
-export function pickCardByOffset(currentMesh, delta = 1) {
-    if (!photoCards.length) return null;
-    const idx = getCardIndex(currentMesh);
-    if (idx < 0) return photoCards[0];
-    const nextIdx = (idx + delta + photoCards.length) % photoCards.length;
-    return photoCards[nextIdx];
+export function getUserPhotos() {
+    return photoCards.filter((c) => c.kind === 'photo');
 }
 
-export function pickRandomCard(excludeMesh = null) {
-    if (!photoCards.length) return null;
-    if (photoCards.length === 1) return photoCards[0];
-    const pool = photoCards.filter((c) => c.mesh !== excludeMesh);
-    return pool[Math.floor(Math.random() * pool.length)] || photoCards[0];
+export function getCardsByKind(kind) {
+    return kind === 'photo' ? getUserPhotos() : getPostcards();
+}
+
+export function getCardIndex(mesh, kind = null) {
+    const pool = kind ? getCardsByKind(kind) : photoCards;
+    return pool.findIndex((c) => c.mesh === mesh);
+}
+
+export function pickCardByOffset(currentMesh, delta = 1, kind = null) {
+    const pool = kind ? getCardsByKind(kind) : photoCards;
+    if (!pool.length) return null;
+    const idx = pool.findIndex((c) => c.mesh === currentMesh);
+    if (idx < 0) return pool[0];
+    const nextIdx = (idx + delta + pool.length) % pool.length;
+    return pool[nextIdx];
 }
 
 export function updateMelbournePostcards(dt, elapsed) {
@@ -427,7 +532,6 @@ export function updateMelbournePostcards(dt, elapsed) {
     mainGroup.updateMatrixWorld();
     camera.getWorldDirection(_camDir);
     _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    // 精准居中：整张明信片（从顶部金夹到底部标题与火漆印）在顶部标题与底部工具栏之间留有优雅边距
     _worldFocusPos
         .copy(camera.position)
         .addScaledVector(_camDir, 11.6)
@@ -435,7 +539,6 @@ export function updateMelbournePostcards(dt, elapsed) {
     _invMatrix.copy(mainGroup.matrixWorld).invert();
     _localTarget.copy(_worldFocusPos).applyMatrix4(_invMatrix);
 
-    // 极其克制的侧向微光，仅勾勒烫金边框与小金夹光泽，绝不溢出光斑
     if (focusStudioLight) {
         focusStudioLight.position
             .copy(_worldFocusPos)
@@ -448,7 +551,6 @@ export function updateMelbournePostcards(dt, elapsed) {
         );
     }
 
-    // 平滑 3D 翻面角 (0 = 正面插画, PI = 澳洲明信片祝福背面)
     const targetFlip = (mode === 'FOCUS' && STATE.cardFlipped) ? Math.PI : 0;
     currentFlipAngle = THREE.MathUtils.lerp(currentFlipAngle, targetFlip, 1 - Math.exp(-8.5 * dt));
 
@@ -475,12 +577,10 @@ export function updateMelbournePostcards(dt, elapsed) {
             c.mesh.position.y += Math.sin(elapsed * 1.4 + c.phase) * 0.2;
         }
 
-        // 外层容器严格使用 lookAt + rotateZ 保持永远端正朝上
         c.mesh.up.set(0, 1, 0);
         if (isFocused) {
             c.mesh.lookAt(camera.position);
 
-            // 内层卡片叠加 180° 翻面 + 鼠标微倾斜视差（让烫金边框闪烁流光）
             const tiltX = -(STATE.pointerTilt?.y || 0) * 0.16;
             const tiltY = (STATE.pointerTilt?.x || 0) * 0.22;
             const idleFloat = Math.sin(elapsed * 1.6) * 0.025;
@@ -491,7 +591,6 @@ export function updateMelbournePostcards(dt, elapsed) {
             _quatBase.copy(_quatTilt).multiply(_quatFlip);
             c.body.quaternion.slerp(_quatBase, 1 - Math.exp(-10 * dt));
         } else {
-            // 非聚焦卡片丝滑归正到正面
             c.body.quaternion.slerp(_quatBase.identity(), kSlow);
 
             if (mode === 'TREE') {
@@ -505,7 +604,6 @@ export function updateMelbournePostcards(dt, elapsed) {
             }
         }
 
-        // 特写模式下，主角尺寸优雅贴合画幅，上下留白通透，其他卡片轻柔退居远景
         const dstScale = isFocused
             ? 1.66
             : mode === 'SCATTER'
@@ -519,9 +617,9 @@ export function updateMelbournePostcards(dt, elapsed) {
     }
 }
 
-/* ==================== 高定三风格正面 & 澳洲明信片背面 Canvas 合成 ==================== */
+/* ==================== 墨尔本三风格明信片正反面 Canvas 合成 ==================== */
 
-function createPostcardFrontTexture(item, img, applyFilmFilter = false) {
+function createPostcardFrontTexture(item) {
     const W = 640;
     const H = 800;
     const canvas = document.createElement('canvas');
@@ -530,23 +628,19 @@ function createPostcardFrontTexture(item, img, applyFilmFilter = false) {
     const ctx = canvas.getContext('2d');
     const style = ART_STYLES[item.style] || ART_STYLES.watercolor;
 
-    // 1. 风格化高级相纸底色
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, style.paperTop);
     bgGrad.addColorStop(1, style.paperBottom);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // 细腻水彩/棉纸纤维微粒
     drawFinePaperGrain(ctx, W, H, item.style === 'riso' ? 0.055 : 0.032);
 
-    // 画芯内框尺寸
     const px = 38;
     const py = 40;
     const pw = W - 76;
     const ph = 576;
 
-    // 柔和内嵌画芯阴影（营造博物馆装裱卡纸层次）
     ctx.save();
     ctx.shadowColor = 'rgba(20, 15, 10, 0.25)';
     ctx.shadowBlur = 14;
@@ -555,52 +649,14 @@ function createPostcardFrontTexture(item, img, applyFilmFilter = false) {
     ctx.fillRect(px, py, pw, ph);
     ctx.restore();
 
-    // 2. 绘制艺术插画或用户照片
     ctx.save();
     ctx.beginPath();
     ctx.rect(px, py, pw, ph);
     ctx.clip();
-
-    if (img) {
-        const imgRatio = img.width / img.height;
-        const boxRatio = pw / ph;
-        let sx = 0, sy = 0, sw = img.width, sh = img.height;
-        if (imgRatio > boxRatio) {
-            sw = img.height * boxRatio;
-            sx = (img.width - sw) / 2;
-        } else {
-            sh = img.width / boxRatio;
-            sy = (img.height - sh) / 2;
-        }
-        ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
-
-        // 用户上传照片自动叠一层墨尔本盛夏暖调胶片柔光与微暗角
-        if (applyFilmFilter) {
-            const warmWash = ctx.createLinearGradient(px, py, px, py + ph);
-            warmWash.addColorStop(0, 'rgba(255, 212, 130, 0.08)');
-            warmWash.addColorStop(1, 'rgba(30, 18, 45, 0.14)');
-            ctx.fillStyle = warmWash;
-            ctx.fillRect(px, py, pw, ph);
-        }
-
-        // 微妙胶片四角压暗，增强画芯纵深感
-        const vig = ctx.createRadialGradient(
-            px + pw / 2, py + ph / 2, pw * 0.34,
-            px + pw / 2, py + ph / 2, pw * 0.85
-        );
-        vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(1, 'rgba(12, 10, 22, 0.24)');
-        ctx.fillStyle = vig;
-        ctx.fillRect(px, py, pw, ph);
-    } else {
-        // 使用三风格精绘艺术引擎直接绘制高分辨率插画
-        renderArtworkById(item.id, ctx, px, py, pw, ph);
-    }
+    renderArtworkById(item.id, ctx, px, py, pw, ph);
     ctx.restore();
 
-    // 3. 按三种艺术风格绘制差异化边框装饰
     if (item.style === 'poster') {
-        // Art Deco 复古海报双金线 + 四角装饰角花
         ctx.strokeStyle = '#b88628';
         ctx.lineWidth = 3;
         ctx.strokeRect(px - 6, py - 6, pw + 12, ph + 12);
@@ -609,7 +665,6 @@ function createPostcardFrontTexture(item, img, applyFilmFilter = false) {
         ctx.strokeRect(18, 18, W - 36, H - 36);
         drawArtDecoCorners(ctx, 18, 18, W - 36, H - 36, '#b88628');
     } else if (item.style === 'watercolor') {
-        // 手绘水彩细压痕内框 + 柔和松绿点缀线
         ctx.strokeStyle = 'rgba(74, 140, 122, 0.42)';
         ctx.lineWidth = 2;
         ctx.strokeRect(px - 2, py - 2, pw + 4, ph + 4);
@@ -617,41 +672,36 @@ function createPostcardFrontTexture(item, img, applyFilmFilter = false) {
         ctx.lineWidth = 1.2;
         ctx.strokeRect(20, 20, W - 40, H - 40);
     } else {
-        // Risograph 孔版印刷裁切套准十字标 + 珊瑚金细线
         ctx.strokeStyle = 'rgba(200, 85, 73, 0.55)';
         ctx.lineWidth = 2.2;
         ctx.strokeRect(px - 4, py - 4, pw + 8, ph + 8);
         drawRisoRegistrationMarks(ctx, W, H, '#9c4c45');
     }
 
-    // 4. 底部高雅编辑排版（风格标 + 标题 + 中文副标题）
     ctx.textAlign = 'center';
 
-    // 小号风格标签
     ctx.fillStyle = style.accent;
-    ctx.font = '600 16px "Inter", sans-serif';
+    ctx.font = '600 15px "Inter", sans-serif';
     const styleLabel = item.style === 'poster'
         ? 'VINTAGE TRAVEL POSTER · MELBOURNE'
         : item.style === 'watercolor'
             ? 'HAND-PAINTED WATERCOLOR · MELBOURNE'
             : 'RISOGRAPH 35MM PRINT · MELBOURNE';
-    ctx.fillText(styleLabel, W / 2, 656);
+    ctx.fillText(styleLabel, W / 2, 654);
 
-    // 主标题
+    // 精修中英对照主副标题，自动适配字宽确保不截断
     ctx.fillStyle = style.textDark;
-    ctx.font = '700 36px Georgia, "Noto Serif SC", serif';
-    ctx.fillText(item.title, W / 2, 704);
+    ctx.font = '700 34px "Noto Serif SC", Georgia, serif';
+    ctx.fillText(item.title, W / 2, 703, W - 76);
 
-    // 副标题
     ctx.fillStyle = style.textMuted;
-    ctx.font = '500 21px "Inter", "PingFang SC", sans-serif';
-    ctx.fillText(item.subtitle, W / 2, 744);
+    ctx.font = '500 19px "Inter", "PingFang SC", sans-serif';
+    ctx.fillText(item.subtitle, W / 2, 742, W - 76);
 
-    // 右下角微小翻转提示印章
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(110, 88, 56, 0.65)';
-    ctx.font = '500 14px "Inter", sans-serif';
-    ctx.fillText('↻ CLICK TO FLIP', W - 36, 774);
+    ctx.font = '500 13.5px "Inter", sans-serif';
+    ctx.fillText('↻ CLICK TO FLIP', W - 36, 776);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -668,7 +718,6 @@ function createPostcardBackTexture(item, messageLines, recipientName = '') {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // 复古象牙棉纸背面
     const bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#eee5d2');
     bg.addColorStop(1, '#dfd2b8');
@@ -676,12 +725,10 @@ function createPostcardBackTexture(item, messageLines, recipientName = '') {
     ctx.fillRect(0, 0, W, H);
     drawFinePaperGrain(ctx, W, H, 0.04);
 
-    // 外框复古航空红蓝条纹细装饰边
     ctx.strokeStyle = 'rgba(165, 128, 62, 0.55)';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(24, 24, W - 48, H - 48);
 
-    // 顶部标题栏
     ctx.textAlign = 'left';
     ctx.fillStyle = '#8b6a38';
     ctx.font = '700 18px Georgia, serif';
@@ -691,13 +738,9 @@ function createPostcardBackTexture(item, messageLines, recipientName = '') {
     ctx.font = '600 15px "Inter", sans-serif';
     ctx.fillText(`MELBOURNE SUMMER CHRISTMAS · ${item.stampCode || 'VIC 3000'}`, 48, 92);
 
-    // 右上角复古齿孔澳洲邮票（金合欢与七角星）
     drawAustraliaStamp(ctx, W - 166, 44, 118, 144);
-
-    // 跨邮票的圆形黑色/古铜墨尔本邮戳与波浪线
     drawMelbournePostmark(ctx, W - 196, 134);
 
-    // 顶部与祝福区分隔细金线
     ctx.strokeStyle = 'rgba(140, 108, 56, 0.38)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -705,13 +748,11 @@ function createPostcardBackTexture(item, messageLines, recipientName = '') {
     ctx.lineTo(W - 48, 212);
     ctx.stroke();
 
-    // 收件人抬头
     const displayRecipient = recipientName ? `Dear ${recipientName},` : 'Dear Friend,';
     ctx.fillStyle = '#241c13';
     ctx.font = 'italic 700 32px Georgia, "Noto Serif SC", serif';
     ctx.fillText(displayRecipient, 52, 272);
 
-    // 暖心祝福正文（配淡雅信纸横格线）
     const startY = 334;
     const lineGap = 54;
     const lines = (messageLines || []).slice(0, 5);
@@ -727,31 +768,28 @@ function createPostcardBackTexture(item, messageLines, recipientName = '') {
         if (lines[i]) {
             ctx.fillStyle = i === 0 ? '#3c6b5c' : '#2c241b';
             ctx.font = i === 0
-                ? 'italic 600 23px Georgia, serif'
+                ? 'italic 600 22px Georgia, serif'
                 : '500 24px "Noto Serif SC", "PingFang SC", Georgia, serif';
-            ctx.fillText(lines[i], 56, ly);
+            ctx.fillText(lines[i], 56, ly, W - 112);
         }
     }
 
-    // 底部明信片落款 + 火漆七角联邦星印记
     ctx.strokeStyle = 'rgba(140, 108, 56, 0.35)';
     ctx.beginPath();
     ctx.moveTo(48, 634);
     ctx.lineTo(W - 48, 634);
     ctx.stroke();
 
-    // 左下：卡片出处与风格收藏章
     ctx.fillStyle = '#735b3a';
-    ctx.font = '600 18px Georgia, serif';
-    ctx.fillText(item.title, 52, 678);
+    ctx.font = '600 20px "Noto Serif SC", Georgia, serif';
+    ctx.fillText(item.title, 52, 678, W - 210);
     ctx.fillStyle = '#4e6f64';
-    ctx.font = '500 16px "Inter", "PingFang SC", sans-serif';
+    ctx.font = '500 15.5px "Inter", "PingFang SC", sans-serif';
     ctx.fillText(ART_STYLES[item.style]?.badge || 'Melbourne Keepsake', 52, 708);
     ctx.fillStyle = '#8d7a5e';
     ctx.font = '400 15px monospace';
     ctx.fillText('37.8136° S, 144.9631° E · 25 DEC 2026', 52, 738);
 
-    // 右下：复古金色七角星火漆蜡印
     drawWaxSeal(ctx, W - 102, 700, 42);
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -760,9 +798,207 @@ function createPostcardBackTexture(item, messageLines, recipientName = '') {
     return tex;
 }
 
+/* ==================== 独立「我的照片」拍立得正面 & 回忆手记背面 ==================== */
+
+function createPolaroidPhotoFrontTexture(item, img) {
+    const W = 640;
+    const H = 800;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // 清爽高级的珍珠白拍立得相纸底色（与复古牛皮/棉纸明信片一眼区分）
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#eef0f3');
+    bgGrad.addColorStop(1, '#dfe4ea');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+    drawFinePaperGrain(ctx, W, H, 0.018);
+
+    // 拍立得照片画幅（经典留白下巴比例）
+    const px = 42;
+    const py = 54;
+    const pw = W - 84;
+    const ph = 556;
+
+    // 顶部极简拍立得胶片编号
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#6c7a89';
+    ctx.font = '600 13px monospace';
+    ctx.fillText('INSTANT FILM · MY PHOTO', px, 35);
+    ctx.textAlign = 'right';
+    ctx.fillText(item.dateLabel || 'DEC 2026', W - px, 35);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 38, 0.24)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#111622';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px, py, pw, ph);
+    ctx.clip();
+
+    const imgRatio = img.width / img.height;
+    const boxRatio = pw / ph;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (imgRatio > boxRatio) {
+        sw = img.height * boxRatio;
+        sx = (img.width - sw) / 2;
+    } else {
+        sh = img.width / boxRatio;
+        sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
+
+    // 极轻暖调胶片质感与四角柔暗角，保持照片原色清晰通透
+    const warmWash = ctx.createLinearGradient(px, py, px, py + ph);
+    warmWash.addColorStop(0, 'rgba(255, 230, 180, 0.05)');
+    warmWash.addColorStop(1, 'rgba(20, 26, 44, 0.09)');
+    ctx.fillStyle = warmWash;
+    ctx.fillRect(px, py, pw, ph);
+
+    const vig = ctx.createRadialGradient(
+        px + pw / 2, py + ph / 2, pw * 0.38,
+        px + pw / 2, py + ph / 2, pw * 0.86
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(12, 16, 28, 0.18)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.restore();
+
+    // 细银色内框线
+    ctx.strokeStyle = 'rgba(110, 128, 148, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px - 2, py - 2, pw + 4, ph + 4);
+
+    // 拍立得底部留白区：用户可自定义修改的照片标题
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#1e2836';
+    ctx.font = '700 34px "Noto Serif SC", "PingFang SC", Georgia, serif';
+    ctx.fillText(item.title, W / 2, 682, W - 84);
+
+    ctx.fillStyle = '#5a6b7c';
+    ctx.font = '500 18px "Inter", "PingFang SC", sans-serif';
+    ctx.fillText('📸 我的圣诞树照片 · Melbourne Christmas', W / 2, 724, W - 84);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(90, 108, 126, 0.72)';
+    ctx.font = '500 13.5px "Inter", sans-serif';
+    ctx.fillText('↻ CLICK FOR PHOTO NOTE', W - 40, 772);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+}
+
+/** 独立照片背面：极简拍立得回忆手记页（与澳洲航空明信片背面完全区分） */
+function createPolaroidPhotoBackTexture(item) {
+    const W = 640;
+    const H = 800;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#eef1f4');
+    bg.addColorStop(1, '#dde3ea');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    drawFinePaperGrain(ctx, W, H, 0.022);
+
+    ctx.strokeStyle = 'rgba(104, 124, 146, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#476878';
+    ctx.font = '700 16px monospace';
+    ctx.fillText('PHOTO MEMORY NOTE · 拍立得背面手记', 54, 78);
+
+    ctx.fillStyle = '#6f8194';
+    ctx.font = '500 15px monospace';
+    ctx.fillText(`DATE: ${item.dateLabel || 'DEC 2026'}  ·  MELBOURNE`, 54, 108);
+
+    // 右上角极简相机小徽章
+    ctx.save();
+    ctx.strokeStyle = 'rgba(71, 104, 120, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W - 134, 56, 78, 54);
+    ctx.beginPath();
+    ctx.arc(W - 95, 83, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#476878';
+    ctx.fillRect(W - 124, 48, 22, 8);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(104, 124, 146, 0.30)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(54, 146);
+    ctx.lineTo(W - 54, 146);
+    ctx.stroke();
+
+    // 照片标题
+    ctx.fillStyle = '#1b2634';
+    ctx.font = '700 32px "Noto Serif SC", "PingFang SC", serif';
+    ctx.fillText(item.title, 54, 212, W - 108);
+
+    // 备注手记内容（带柔和横格线）
+    const noteLines = wrapMessageLines(
+        item.noteText || '把属于我们的珍贵瞬间装进拍立得，挂在这棵盛夏圣诞树上。',
+        'Captured memory:'
+    );
+    const startY = 294;
+    const lineGap = 58;
+    for (let i = 0; i < 5; i++) {
+        const ly = startY + i * lineGap;
+        ctx.strokeStyle = 'rgba(110, 128, 148, 0.24)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(54, ly + 14);
+        ctx.lineTo(W - 54, ly + 14);
+        ctx.stroke();
+
+        if (noteLines[i]) {
+            ctx.fillStyle = i === 0 ? '#4a7284' : '#263241';
+            ctx.font = i === 0
+                ? 'italic 600 21px Georgia, serif'
+                : '500 24px "Noto Serif SC", "PingFang SC", sans-serif';
+            ctx.fillText(noteLines[i], 58, ly, W - 116);
+        }
+    }
+
+    ctx.strokeStyle = 'rgba(104, 124, 146, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(54, 650);
+    ctx.lineTo(W - 54, 650);
+    ctx.stroke();
+
+    ctx.fillStyle = '#607387';
+    ctx.font = '500 15.5px "Inter", "PingFang SC", sans-serif';
+    ctx.fillText('仅保存在当前浏览器本地 · 点击底部「✏️ 改名/备注」可随时编辑', 54, 696, W - 108);
+    ctx.fillStyle = '#8596a8';
+    ctx.font = '400 14px monospace';
+    ctx.fillText('MELBOURNE SUMMER CHRISTMAS TREE · PRIVATE PHOTO ALBUM', 54, 730);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+}
+
+/* ==================== 装饰绘图辅助函数 ==================== */
+
 function drawAustraliaStamp(ctx, x, y, w, h) {
     ctx.save();
-    // 锯齿邮票白边
     ctx.fillStyle = '#f6f1e6';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#e6dac3';
@@ -779,11 +1015,9 @@ function drawAustraliaStamp(ctx, x, y, w, h) {
         ctx.fill();
     }
 
-    // 邮票深桉树绿票面
     ctx.fillStyle = '#185446';
     ctx.fillRect(x + 9, y + 9, w - 18, h - 18);
 
-    // 票面七角金星
     ctx.fillStyle = '#ffd257';
     ctx.beginPath();
     const cx = x + w / 2, cy = y + h * 0.48;
@@ -826,7 +1060,6 @@ function drawMelbournePostmark(ctx, cx, cy) {
     ctx.font = '600 10px monospace';
     ctx.fillText('VIC 3000', cx, cy + 20);
 
-    // 波浪盖销线
     for (let row = -1; row <= 1; row++) {
         ctx.beginPath();
         const y0 = cy + row * 12;
@@ -857,7 +1090,6 @@ function drawWaxSeal(ctx, cx, cy, r) {
     ctx.arc(cx, cy, r - 7, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 浮雕七角金星
     ctx.fillStyle = '#f6cc68';
     ctx.beginPath();
     for (let i = 0; i < 14; i++) {
@@ -922,7 +1154,6 @@ function drawFinePaperGrain(ctx, W, H, alpha) {
     ctx.restore();
 }
 
-/** 棉纸微凹凸 bumpMap（让卡片在斜光下呈现实体水彩纸纤维质感） */
 function createCottonPaperBumpTexture() {
     const size = 256;
     const c = document.createElement('canvas');
@@ -946,10 +1177,10 @@ function createCottonPaperBumpTexture() {
     return tex;
 }
 
-function wrapMessageLines(text) {
+function wrapMessageLines(text, leadLine = 'A special holiday note from Melbourne:') {
     const clean = String(text).trim();
     if (!clean) return [];
-    const out = ['A special holiday note from Melbourne:'];
+    const out = [leadLine];
     const rawLines = clean.split(/\r?\n/);
     const noLineStart = /^[，。！？、；：!?,.;:）】》」]/;
     rawLines.forEach((seg) => {
