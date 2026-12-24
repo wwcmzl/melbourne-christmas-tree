@@ -155,6 +155,8 @@ export const STATE = {
     cardFlipped: false,        // 特写模式下是否已翻面（明信片背面祝福 / 照片背面手记）
     pointerTilt: { x: 0, y: 0 }, // 鼠标在特写态下的 3D 烫金视差倾角
     personalization: { to: '', msg: '' }, // URL 参数或用户定制的收件人名字与祝福语
+    albumId: '',               // URL ?album= 或预览切换的预设照片库 ID
+    albums: [],                // 从 assets/photos/albums.json 加载的预设相册清单
     userControllingCamera: false,
     autoRotateSpeed: 0.16,
     hand: {

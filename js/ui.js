@@ -276,12 +276,39 @@ export function openEditPhotoModalUI(card) {
     document.getElementById('photo-edit-modal').hidden = false;
 }
 
-/* ==================== 多位好友专属分享链接生成器 ==================== */
+/* ==================== 多位好友专属分享链接生成器（含方案 A 分组相册选择） ==================== */
+
+export function refreshShareAlbumOptions() {
+    const albumSelect = document.getElementById('share-album-select');
+    if (!albumSelect) return;
+
+    const currentVal = albumSelect.value || STATE.albumId || '';
+    albumSelect.innerHTML = '';
+
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = '不附带预设照片库（仅展示 8 张明信片）';
+    albumSelect.appendChild(noneOpt);
+
+    (STATE.albums || []).forEach((alb) => {
+        const count = Array.isArray(alb.photos) ? alb.photos.length : 0;
+        const opt = document.createElement('option');
+        opt.value = alb.id;
+        opt.textContent = `${alb.label}（${count > 0 ? `${count} 张照片` : '待放入照片'}）`;
+        albumSelect.appendChild(opt);
+    });
+
+    if ([...albumSelect.options].some((o) => o.value === currentVal)) {
+        albumSelect.value = currentVal;
+    }
+}
 
 function setupShareModal(handlers) {
     const modal = document.getElementById('share-modal');
     const treeSelect = document.getElementById('share-tree-select');
     const songSelect = document.getElementById('share-song-select');
+    const albumSelect = document.getElementById('share-album-select');
+    const previewAlbumBtn = document.getElementById('btn-preview-album');
     const toInput = document.getElementById('share-to-input');
     const msgInput = document.getElementById('share-msg-input');
     const urlOutput = document.getElementById('share-url-output');
@@ -294,30 +321,43 @@ function setupShareModal(handlers) {
         opt.textContent = `${t.icon} ${t.title}`;
         songSelect.appendChild(opt);
     });
+    refreshShareAlbumOptions();
 
     const updateShareUrl = () => {
         const url = new URL(window.location.href);
         url.search = '';
         const chosenTree = treeSelect.value;
         const chosenSong = songSelect.value;
+        const chosenAlbum = albumSelect.value;
         if (chosenTree && chosenTree !== 'city') {
             url.searchParams.set('tree', chosenTree);
         }
         if (chosenSong && chosenSong !== 'silentNight') {
             url.searchParams.set('song', chosenSong);
         }
+        if (chosenAlbum) {
+            url.searchParams.set('album', chosenAlbum);
+        }
         const to = toInput.value.trim();
         const msg = msgInput.value.trim();
         if (to) url.searchParams.set('to', to);
         if (msg) url.searchParams.set('msg', msg);
         urlOutput.value = url.toString();
+
+        if (previewAlbumBtn) {
+            previewAlbumBtn.hidden = !chosenAlbum;
+        }
     };
 
     document.getElementById('btn-share').addEventListener('click', () => {
+        refreshShareAlbumOptions();
         treeSelect.value = STATE.treeStyle || 'city';
         songSelect.value = MUSIC_TRACKS.some((t) => t.id === STATE.musicTrack)
             ? STATE.musicTrack
             : 'silentNight';
+        if ([...albumSelect.options].some((o) => o.value === (STATE.albumId || ''))) {
+            albumSelect.value = STATE.albumId || '';
+        }
         toInput.value = STATE.personalization?.to || '';
         msgInput.value = STATE.personalization?.msg || '';
         updateShareUrl();
@@ -326,6 +366,7 @@ function setupShareModal(handlers) {
 
     treeSelect.addEventListener('change', updateShareUrl);
     songSelect.addEventListener('change', updateShareUrl);
+    albumSelect.addEventListener('change', updateShareUrl);
     toInput.addEventListener('input', updateShareUrl);
     msgInput.addEventListener('input', updateShareUrl);
 
@@ -352,12 +393,19 @@ function setupShareModal(handlers) {
         handlers.applyPersonalPreview(to, msg);
     });
 
+    previewAlbumBtn.addEventListener('click', () => {
+        const chosenAlbum = albumSelect.value;
+        modal.hidden = true;
+        handlers.previewAlbum(chosenAlbum);
+    });
+
     document.getElementById('btn-share-reset').addEventListener('click', () => {
         toInput.value = '';
         msgInput.value = '';
+        albumSelect.value = '';
         updateShareUrl();
         toInput.focus();
-        showToast('✨ 已清空称呼与祝福，可直接为下一位朋友生成新链接');
+        showToast('✨ 已清空称呼、祝福与相册，可直接为下一位朋友生成新链接');
     });
 }
 
@@ -398,16 +446,18 @@ export function syncModeUI(mode, cardInfo = null) {
     if (mode === 'FOCUS' && cardInfo) {
         const kind = cardInfo.kind || STATE.focusKind || 'postcard';
         const isPhoto = kind === 'photo';
+        const isLocalPhoto = isPhoto && cardInfo.source !== 'album';
         const pool = getCardsByKind(kind);
         const idx = getCardIndex(cardInfo.mesh, kind);
 
         document.getElementById('focus-style').textContent = cardInfo.styleBadge || (isPhoto ? '📸 我的拍立得相片' : 'Melbourne Postcard');
-        document.getElementById('focus-counter').textContent = `${isPhoto ? '我的照片' : '明信片'} ${Math.max(1, idx + 1)} / ${Math.max(1, pool.length)}`;
+        const counterLabel = isPhoto ? (cardInfo.albumLabel || '我的照片') : '明信片';
+        document.getElementById('focus-counter').textContent = `${counterLabel} ${Math.max(1, idx + 1)} / ${Math.max(1, pool.length)}`;
         document.getElementById('focus-title').textContent = cardInfo.title;
 
-        editBtn.hidden = !isPhoto;
+        editBtn.hidden = !isLocalPhoto;
         addBtn.hidden = !isPhoto;
-        delBtn.hidden = !isPhoto;
+        delBtn.hidden = !isLocalPhoto;
 
         syncFlipButtonUI(STATE.cardFlipped, cardInfo);
         caption.hidden = false;
@@ -430,8 +480,11 @@ export function syncFlipButtonUI(flipped, cardInfo = null) {
         const sub = document.getElementById('focus-sub');
         if (sub) {
             if (isPhoto) {
+                const isAlbum = cardInfo.source === 'album';
                 sub.textContent = flipped
-                    ? '拍立得照片背面回忆手记 · 点击「✏️ 改名/备注」可随时编辑'
+                    ? (isAlbum
+                        ? `${cardInfo.albumLabel || '专属照片库'} · 拍立得背面回忆手记`
+                        : '拍立得照片背面回忆手记 · 点击「✏️ 改名/备注」可随时编辑')
                     : `${cardInfo.subtitle} · 点击卡片或下方按钮翻看背面手记`;
             } else {
                 sub.textContent = flipped

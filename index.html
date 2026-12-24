@@ -212,10 +212,11 @@
             <div class="modal-badge">INDEPENDENT POLAROID PHOTO ALBUM</div>
             <h2>📸 我的圣诞照片相册</h2>
             <p class="modal-lead">
-                「照片」已与「墨尔本明信片」彻底分开！你上传的照片会装进专属的<strong>拉丝银拍立得相框</strong>挂在树上，不会覆盖任何一张墨尔本明信片，还能随时给每张照片改名字、写背面回忆手记。
+                「照片」已与「墨尔本明信片」彻底分开！上传的照片会装进专属<strong>拉丝银拍立得相框</strong>挂在树上，绝不覆盖 8 张墨尔本明信片，并支持随时改名与写背面回忆手记。
             </p>
             <p class="modal-note">
-                🔒 隐私提示：照片仅在你的本地浏览器中渲染，不会上传到任何服务器；支持直接把图片拖进页面，或点击下方按钮选择多张照片。
+                💾 <strong>本机自动保存</strong>：通过下方按钮上传的照片会自动保存在当前浏览器（IndexedDB），<strong>刷新页面不丢失</strong>。<br>
+                🎁 <strong>给不同朋友看不同照片库（方案 A）</strong>：将照片放入 <code>assets/photos/friends/</code>、<code>family/</code>、<code>bestie/</code> 并部署后，在「🎁 定制分享」里按人选择对应照片库即可！
             </p>
             <div class="modal-footer">
                 <button type="button" class="primary-btn" id="btn-empty-upload-trigger">📤 选择照片挂上圣诞树</button>
@@ -280,6 +281,13 @@
                 </div>
 
                 <label class="field-group">
+                    <span>附带专属照片库（不同朋友可分配不同相册）</span>
+                    <select id="share-album-select">
+                        <option value="">不附带预设照片库（仅展示明信片）</option>
+                    </select>
+                </label>
+
+                <label class="field-group">
                     <span>好友称呼（可选）</span>
                     <input type="text" id="share-to-input" maxlength="24" placeholder="例如：Alex / 小夏 / 亲爱的老友">
                 </label>
@@ -294,8 +302,9 @@
             </div>
 
             <div class="modal-footer share-actions">
-                <button type="button" class="secondary-btn" id="btn-preview-postcard">✨ 翻看定制明信片背面</button>
-                <button type="button" class="secondary-btn ghost-btn" id="btn-share-reset">🔄 清空写给下一位朋友</button>
+                <button type="button" class="secondary-btn" id="btn-preview-postcard">✨ 翻看明信片背面</button>
+                <button type="button" class="secondary-btn" id="btn-preview-album" hidden>📸 预览选中相册</button>
+                <button type="button" class="secondary-btn ghost-btn" id="btn-share-reset">🔄 写给下一位</button>
             </div>
         </div>
     </div>

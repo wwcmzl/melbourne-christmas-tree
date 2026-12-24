@@ -1,0 +1,38 @@
+{
+    "version":  1,
+    "defaultAlbum":  "public",
+    "albums":  [
+                   {
+                       "id":  "public",
+                       "label":  "🌟 通用精选相册",
+                       "description":  "不带 ?album= 参数时向所有人展示的公开精选照片（留空则默认仅展示 8 张墨尔本明信片）",
+                       "photos":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  "friends",
+                       "label":  "👯 朋友相册",
+                       "description":  "分享链接附带 ?album=friends 时向朋友们展示的照片库",
+                       "photos":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  "family",
+                       "label":  "🏡 家人相册",
+                       "description":  "分享链接附带 ?album=family 时向家人展示的照片库",
+                       "photos":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  "bestie",
+                       "label":  "💌 挚友专属相册",
+                       "description":  "分享链接附带 ?album=bestie 时向最亲近好友展示的照片库",
+                       "photos":  [
+
+                                  ]
+                   }
+               ]
+}

@@ -17,6 +17,12 @@ import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
 import { mainGroup, camera, scene } from './scene.js';
 import { renderArtworkById } from './artworks.js';
+import {
+    loadSavedLocalPhotos,
+    saveLocalPhotoRecord,
+    updateLocalPhotoRecord,
+    deleteLocalPhotoRecord,
+} from './storage.js';
 
 export const photoCards = [];
 
@@ -258,7 +264,171 @@ function formatPhotoDate(file) {
     return `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** 上传用户私人照片：独立成组（kind = 'photo'），绝不删除或混入 8 张墨尔本明信片 */
+/** 从 assets/photos/albums.json 加载多照片库清单 */
+export async function loadAlbumManifest() {
+    try {
+        const res = await fetch('./assets/photos/albums.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        STATE.albums = Array.isArray(data.albums) ? data.albums : [];
+        return data;
+    } catch {
+        STATE.albums = [];
+        return { version: 1, defaultAlbum: 'public', albums: [] };
+    }
+}
+
+/** 释放单张卡片 GPU 资源并从场景移除 */
+function disposeCardObject(card) {
+    mainGroup.remove(card.mesh);
+    card.mesh.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+                if (m.map) m.map.dispose();
+                if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose();
+                m.dispose();
+            });
+        }
+    });
+}
+
+function loadImageElement(src) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+    });
+}
+
+/**
+ * 方案 A 核心：按 ?album=<id> 加载对应的预设照片库（不同好友看到不同相册）
+ * 会清除之前加载的预设相册卡片，但完好保留 8 张明信片与用户本地 IndexedDB 照片。
+ */
+export async function applyPresetAlbum(albumId) {
+    // 1. 清除旧的预设相册照片
+    for (let i = photoCards.length - 1; i >= 0; i--) {
+        if (photoCards[i].kind === 'photo' && photoCards[i].source === 'album') {
+            const [removed] = photoCards.splice(i, 1);
+            disposeCardObject(removed);
+        }
+    }
+
+    const cleanId = String(albumId || '').trim();
+    STATE.albumId = cleanId;
+
+    if (!cleanId || cleanId === 'none') {
+        layoutPhotoCards();
+        return { album: null, cards: [] };
+    }
+
+    const album = (STATE.albums || []).find((a) => a.id === cleanId);
+    if (!album || !Array.isArray(album.photos) || album.photos.length === 0) {
+        layoutPhotoCards();
+        return { album: album || null, cards: [] };
+    }
+
+    const loadedCards = [];
+    for (let i = 0; i < album.photos.length; i++) {
+        const entry = album.photos[i];
+        if (!entry?.src) continue;
+        const img = await loadImageElement(entry.src);
+        if (!img) continue;
+
+        const title = String(entry.title || `墨尔本盛夏留影 #${i + 1}`).trim().slice(0, 24);
+        const dateLabel = String(entry.date || 'DEC 2026').trim();
+        const noteText = String(entry.note || '把这份珍贵的墨尔本盛夏回忆挂在圣诞树上，愿圣诞快乐！').trim();
+
+        const itemData = {
+            id: `album-${album.id}-${i}`,
+            title,
+            dateLabel,
+            noteText,
+            albumLabel: album.label || album.id,
+            isAlbumPhoto: true,
+            subtitle: `${dateLabel} · ${album.label || '专属圣诞相册'}`,
+        };
+
+        const frontTex = createPolaroidPhotoFrontTexture(itemData, img);
+        const backTex = createPolaroidPhotoBackTexture(itemData);
+
+        const card = addCardMeshes(frontTex, backTex, {
+            id: itemData.id,
+            kind: 'photo',
+            source: 'album',
+            albumId: album.id,
+            albumLabel: itemData.albumLabel,
+            frameTheme: 'silver',
+            title: itemData.title,
+            subtitle: itemData.subtitle,
+            noteText: itemData.noteText,
+            dateLabel: itemData.dateLabel,
+            style: 'polaroid',
+            styleBadge: `📸 ${itemData.albumLabel}`,
+            itemData,
+            sourceImg: img,
+        });
+        loadedCards.push(card);
+    }
+
+    layoutPhotoCards();
+    return { album, cards: loadedCards };
+}
+
+/** 从浏览器 IndexedDB 自动恢复当前设备本地上传的拍立得照片（刷新不丢！） */
+export async function restoreSavedLocalPhotos() {
+    const records = await loadSavedLocalPhotos();
+    if (!records.length) return [];
+
+    const restored = [];
+    for (let i = 0; i < records.length; i++) {
+        const rec = records[i];
+        if (!rec?.blob) continue;
+        const url = URL.createObjectURL(rec.blob);
+        const img = await loadImageElement(url);
+        URL.revokeObjectURL(url);
+        if (!img) continue;
+
+        userPhotoSeq += 1;
+        const itemData = {
+            id: rec.id,
+            title: rec.title || inferFriendlyPhotoTitle('', userPhotoSeq),
+            dateLabel: rec.dateLabel || 'DEC 2026',
+            noteText: rec.noteText || '把属于我们的珍贵瞬间装进拍立得，挂在这棵盛夏圣诞树上。',
+            isAlbumPhoto: false,
+            subtitle: `${rec.dateLabel || 'DEC 2026'} · 我的圣诞拍立得相片`,
+        };
+
+        const frontTex = createPolaroidPhotoFrontTexture(itemData, img);
+        const backTex = createPolaroidPhotoBackTexture(itemData);
+
+        const card = addCardMeshes(frontTex, backTex, {
+            id: itemData.id,
+            kind: 'photo',
+            source: 'local',
+            frameTheme: 'silver',
+            title: itemData.title,
+            subtitle: itemData.subtitle,
+            noteText: itemData.noteText,
+            dateLabel: itemData.dateLabel,
+            style: 'polaroid',
+            styleBadge: '📸 我的拍立得相片 · 已保存本机',
+            itemData,
+            sourceImg: img,
+        });
+        restored.push(card);
+    }
+
+    if (restored.length) {
+        layoutPhotoCards();
+    }
+    return restored;
+}
+
+/** 上传用户私人照片：独立成组（kind = 'photo'），自动持久化至 IndexedDB，绝不覆盖明信片 */
 export function addUserPhotoFiles(files, onComplete = null) {
     const valid = Array.from(files || []).filter((f) => f.type && f.type.startsWith('image/'));
     if (!valid.length) return 0;
@@ -272,15 +442,17 @@ export function addUserPhotoFiles(files, onComplete = null) {
         const img = new Image();
         img.onload = () => {
             userPhotoSeq += 1;
+            const id = `user-photo-${Date.now()}-${userPhotoSeq}`;
             const title = inferFriendlyPhotoTitle(file.name, userPhotoSeq);
             const dateLabel = formatPhotoDate(file);
             const defaultNote = '把属于我们的珍贵瞬间装进拍立得，挂在这棵盛夏圣诞树上。';
 
             const customItem = {
-                id: `user-photo-${Date.now()}-${userPhotoSeq}`,
+                id,
                 title,
                 dateLabel,
                 noteText: defaultNote,
+                isAlbumPhoto: false,
                 subtitle: `${dateLabel} · 我的圣诞拍立得相片`,
             };
 
@@ -291,18 +463,29 @@ export function addUserPhotoFiles(files, onComplete = null) {
             const card = addCardMeshes(frontTex, backTex, {
                 id: customItem.id,
                 kind: 'photo',
+                source: 'local',
                 frameTheme: 'silver',
                 title: customItem.title,
                 subtitle: customItem.subtitle,
                 noteText: customItem.noteText,
                 dateLabel: customItem.dateLabel,
                 style: 'polaroid',
-                styleBadge: '📸 我的拍立得相片 · Instant Polaroid',
+                styleBadge: '📸 我的拍立得相片 · 已保存本机',
                 itemData: customItem,
                 sourceImg: img,
             });
             addedCards.push(card);
             layoutPhotoCards();
+
+            // 持久化到本地 IndexedDB，刷新网页后自动恢复
+            saveLocalPhotoRecord({
+                id,
+                blob: file,
+                title,
+                dateLabel,
+                noteText: defaultNote,
+                createdAt: Date.now() + userPhotoSeq,
+            });
 
             remaining -= 1;
             if (remaining === 0 && typeof onComplete === 'function') {
@@ -322,7 +505,7 @@ export function addUserPhotoFiles(files, onComplete = null) {
     return batch.length;
 }
 
-/** 实时修改已上传照片的名称与背面回忆备注，并重绘 3D 正反两面贴图 */
+/** 实时修改照片的名称与背面回忆备注，并重绘 3D 正反两面贴图（本地照片同步更新 IndexedDB） */
 export function updateUserPhotoMeta(cardId, newTitle, newNote) {
     const card = photoCards.find((c) => c.id === cardId && c.kind === 'photo');
     if (!card) return null;
@@ -332,7 +515,9 @@ export function updateUserPhotoMeta(cardId, newTitle, newNote) {
 
     card.title = cleanTitle;
     card.noteText = cleanNote;
-    card.subtitle = `${card.dateLabel || 'DEC 2026'} · 我的圣诞拍立得相片`;
+    card.subtitle = card.source === 'album'
+        ? `${card.dateLabel || 'DEC 2026'} · ${card.albumLabel || '专属圣诞相册'}`
+        : `${card.dateLabel || 'DEC 2026'} · 我的圣诞拍立得相片`;
     card.itemData.title = cleanTitle;
     card.itemData.noteText = cleanNote;
     card.itemData.subtitle = card.subtitle;
@@ -344,27 +529,23 @@ export function updateUserPhotoMeta(cardId, newTitle, newNote) {
     const nextBack = createPolaroidPhotoBackTexture(card.itemData);
     swapCardTexture(card.backMat, nextBack);
 
+    if (card.source === 'local') {
+        updateLocalPhotoRecord(card.id, { title: cleanTitle, noteText: cleanNote });
+    }
+
     return card;
 }
 
-/** 从圣诞树中移出一张用户上传照片，释放贴图与几何体资源 */
+/** 从圣诞树中移出一张照片，释放贴图资源（本地照片同步从 IndexedDB 删除） */
 export function removeUserPhoto(cardId) {
     const idx = photoCards.findIndex((c) => c.id === cardId && c.kind === 'photo');
     if (idx < 0) return false;
 
     const [removed] = photoCards.splice(idx, 1);
-    mainGroup.remove(removed.mesh);
-    removed.mesh.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
-                if (m.map) m.map.dispose();
-                if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose();
-                m.dispose();
-            });
-        }
-    });
+    disposeCardObject(removed);
+    if (removed.source === 'local') {
+        deleteLocalPhotoRecord(cardId);
+    }
     layoutPhotoCards();
     return true;
 }
@@ -392,12 +573,12 @@ function addCardMeshes(frontTex, backTex, meta) {
     // 明信片用香槟烫金框；用户照片用清透拉丝银白框，在树上一眼即可区分
     const isSilver = meta.frameTheme === 'silver';
     const frameMat = new THREE.MeshStandardMaterial({
-        color: isSilver ? 0xdbe4ef : 0xd4a94e,
-        metalness: isSilver ? 0.82 : 0.90,
-        roughness: isSilver ? 0.26 : 0.22,
-        envMapIntensity: 1.15,
-        emissive: isSilver ? 0x162230 : 0x2b1b05,
-        emissiveIntensity: 0.14,
+        color: isSilver ? 0xaab7c6 : 0xd4a94e,
+        metalness: isSilver ? 0.72 : 0.90,
+        roughness: isSilver ? 0.34 : 0.22,
+        envMapIntensity: isSilver ? 0.72 : 1.15,
+        emissive: isSilver ? 0x101924 : 0x2b1b05,
+        emissiveIntensity: isSilver ? 0.08 : 0.14,
     });
     const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(cardW, cardH, cardD), frameMat);
     body.add(frameMesh);
@@ -423,7 +604,7 @@ function addCardMeshes(frontTex, backTex, meta) {
         envMapIntensity: 0.05,
         emissive: 0xffffff,
         emissiveMap: frontTex,
-        emissiveIntensity: 0.68,
+        emissiveIntensity: isSilver ? 0.60 : 0.68,
     });
     const frontMesh = new THREE.Mesh(faceGeo, frontMat);
     frontMesh.position.z = cardD / 2 + 0.004;
@@ -440,7 +621,7 @@ function addCardMeshes(frontTex, backTex, meta) {
         envMapIntensity: 0.05,
         emissive: 0xffffff,
         emissiveMap: backTex,
-        emissiveIntensity: 0.66,
+        emissiveIntensity: isSilver ? 0.60 : 0.66,
     });
     const backMesh = new THREE.Mesh(faceGeo, backMat);
     backMesh.position.z = -(cardD / 2 + 0.004);
@@ -808,10 +989,10 @@ function createPolaroidPhotoFrontTexture(item, img) {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // 清爽高级的珍珠白拍立得相纸底色（与复古牛皮/棉纸明信片一眼区分）
+    // 清爽哑光珍珠白拍立得相纸底色（亮度柔和防 Bloom 过曝，与复古棉纸明信片一眼区分）
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-    bgGrad.addColorStop(0, '#eef0f3');
-    bgGrad.addColorStop(1, '#dfe4ea');
+    bgGrad.addColorStop(0, '#e2e5ea');
+    bgGrad.addColorStop(1, '#d3d9e1');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
     drawFinePaperGrain(ctx, W, H, 0.018);
@@ -885,7 +1066,10 @@ function createPolaroidPhotoFrontTexture(item, img) {
 
     ctx.fillStyle = '#5a6b7c';
     ctx.font = '500 18px "Inter", "PingFang SC", sans-serif';
-    ctx.fillText('📸 我的圣诞树照片 · Melbourne Christmas', W / 2, 724, W - 84);
+    const frontFoot = item.isAlbumPhoto
+        ? `📸 ${item.albumLabel || '专属圣诞照片库'} · Melbourne Christmas`
+        : '📸 我的圣诞树照片 · Melbourne Christmas';
+    ctx.fillText(frontFoot, W / 2, 724, W - 84);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(90, 108, 126, 0.72)';
@@ -908,8 +1092,8 @@ function createPolaroidPhotoBackTexture(item) {
     const ctx = canvas.getContext('2d');
 
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#eef1f4');
-    bg.addColorStop(1, '#dde3ea');
+    bg.addColorStop(0, '#e2e6eb');
+    bg.addColorStop(1, '#d2d8e0');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     drawFinePaperGrain(ctx, W, H, 0.022);
@@ -984,10 +1168,19 @@ function createPolaroidPhotoBackTexture(item) {
 
     ctx.fillStyle = '#607387';
     ctx.font = '500 15.5px "Inter", "PingFang SC", sans-serif';
-    ctx.fillText('仅保存在当前浏览器本地 · 点击底部「✏️ 改名/备注」可随时编辑', 54, 696, W - 108);
+    const backFoot = item.isAlbumPhoto
+        ? `${item.albumLabel || '专属照片库'} · 专属定制分享照片`
+        : '已自动保存在当前浏览器本地（刷新不丢失）· 点「✏️ 改名/备注」编辑';
+    ctx.fillText(backFoot, 54, 696, W - 108);
     ctx.fillStyle = '#8596a8';
     ctx.font = '400 14px monospace';
-    ctx.fillText('MELBOURNE SUMMER CHRISTMAS TREE · PRIVATE PHOTO ALBUM', 54, 730);
+    ctx.fillText(
+        item.isAlbumPhoto
+            ? 'MELBOURNE SUMMER CHRISTMAS TREE · CURATED GIFT ALBUM'
+            : 'MELBOURNE SUMMER CHRISTMAS TREE · SAVED IN LOCAL BROWSER',
+        54,
+        730
+    );
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;

@@ -25,6 +25,9 @@ import {
 import {
     photoCards,
     buildMelbournePostcards,
+    loadAlbumManifest,
+    applyPresetAlbum,
+    restoreSavedLocalPhotos,
     refreshPersonalizationOnCards,
     addUserPhotoFiles,
     updateUserPhotoMeta,
@@ -63,6 +66,7 @@ import {
     syncActionActive,
     syncPhotoCountBadge,
     syncMusicUI,
+    refreshShareAlbumOptions,
     toggleMusicPanel,
     openEmptyPhotosModal,
     openEditPhotoModalUI,
@@ -82,8 +86,10 @@ function parseUrlPersonalization() {
     const msg = (params.get('msg') || '').trim().slice(0, 100);
     const tree = (params.get('tree') || '').trim().toLowerCase();
     const song = (params.get('song') || '').trim();
+    const album = (params.get('album') || '').trim();
 
     STATE.personalization = { to, msg };
+    STATE.albumId = album;
     if (TREE_STYLE_ORDER.includes(tree)) {
         STATE.treeStyle = tree;
     }
@@ -193,6 +199,19 @@ function applyPersonalPreview(to, msg) {
         syncModeUI('FOCUS', postcards[0]);
         playCardFlip();
         showToast(to ? `✨ 已为 ${to} 印好专属墨尔本明信片背面` : '✨ 已更新明信片背面祝福');
+    }
+}
+
+async function previewAlbum(albumId) {
+    const { album, cards } = await applyPresetAlbum(albumId);
+    syncPhotoCountBadge();
+    if (cards.length > 0) {
+        setMode('FOCUS', cards[0], 'photo');
+        showToast(`📸 正在预览：${album?.label || albumId}（共 ${cards.length} 张照片）`);
+    } else if (album) {
+        showToast(`📁 「${album.label}」暂未放入照片，请将图片放入 assets/photos/${album.id}/ 并同步`);
+    } else {
+        showToast('✨ 已切换为不附带预设照片库');
     }
 }
 
@@ -459,6 +478,7 @@ function boot() {
         stepCard,
         toggleFlip,
         applyPersonalPreview,
+        previewAlbum,
         openEditPhotoModal,
         savePhotoMeta,
         deleteCurrentPhoto,
@@ -480,6 +500,29 @@ function boot() {
     syncMusicUI();
 
     animate();
+
+    // 异步加载方案 A 多相册清单 + 自动恢复本机 IndexedDB 拍立得照片
+    Promise.all([loadAlbumManifest(), restoreSavedLocalPhotos()]).then(async ([manifest, restoredLocal]) => {
+        refreshShareAlbumOptions();
+        const requestedAlbum = STATE.albumId;
+        const defaultAlb = (STATE.albums || []).find((a) => a.id === manifest.defaultAlbum);
+        const shouldLoadDefault = !requestedAlbum && defaultAlb && defaultAlb.photos?.length > 0;
+        const targetAlbum = requestedAlbum || (shouldLoadDefault ? defaultAlb.id : '');
+
+        if (targetAlbum) {
+            const { album, cards } = await applyPresetAlbum(targetAlbum);
+            if (!requestedAlbum) STATE.albumId = '';
+            syncPhotoCountBadge();
+            if (requestedAlbum && cards.length > 0) {
+                showToast(`📸 已为你打开专属相册：${album?.label || requestedAlbum}（共 ${cards.length} 张）`);
+            }
+        } else {
+            syncPhotoCountBadge();
+            if (restoredLocal.length > 0 && !STATE.personalization?.to) {
+                showToast(`💾 已自动恢复你保存的 ${restoredLocal.length} 张本地拍立得照片`);
+            }
+        }
+    });
 
     requestAnimationFrame(() => {
         setTimeout(() => {
