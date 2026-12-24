@@ -361,7 +361,7 @@ export function launchFirework(customOrigin = null) {
 }
 
 export function updateMelbourneAtmosphere(dt, elapsed) {
-    updateMelbourneLandmarks(elapsed);
+    updateMelbourneLandmarks(dt, elapsed);
 
     // 1. 复古叮叮电车绕轨行驶
     if (tramRoot) {
