@@ -1,11 +1,11 @@
 /**
  * 可选 AI 摄像头手势控制 (Google MediaPipe HandLandmarker)
  * - 按需开启（点击按钮启动，不阻塞 3D 场景加载）
- * - 支持 4 种直觉手势：
- *   ✊ 握拳 → 聚合成墨尔本圣诞树 (TREE)
- *   🖐️ 张开手掌 → 炸裂成盛夏星云 (SCATTER) + 手掌移动控制旋转
- *   🤏 捏合手指 → 放大展示相册照片（松开再捏自动切换下一张；若无照片则兜底展示明信片）
- *   ✌️ 比耶手势 → 切换墨尔本「一日四季」天气并绽放烟花
+ * - 采用抗遮挡、旋转无关的「0 / 1 / 2 / 5 伸指计数」+ 3 帧稳定防抖，识别极稳零冲突：
+ *   ✊ 握拳 (0 指)    → 聚合成墨尔本圣诞树 (TREE)
+ *   ☝️ 竖食指 (比 1)  → 放大展示相册照片（放下再比 1 自动切下一张；无照片时兜底展示明信片）
+ *   ✌️ 比耶 (比 2)    → 切换墨尔本「一日四季」天气并绽放烟花
+ *   🖐️ 张开手掌 (5 指) → 炸裂成盛夏星云 (SCATTER) + 手掌移动控制旋转
  */
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { CONFIG, STATE } from './config.js';
@@ -28,8 +28,12 @@ let stream = null;
 let rafId = null;
 let lastVideoTime = -1;
 let lastWeatherSwitchAt = 0;
-let wasPinching = false;
-let lastPinchTriggerAt = 0;
+let wasPointing = false;
+let lastPointTriggerAt = 0;
+
+// 3 帧稳定投票防抖，避免切手势瞬间抖动误触发
+let candidateGesture = 'NONE';
+let candidateFrames = 0;
 
 let callbacks = {
     onModeChange: () => {},
@@ -74,10 +78,12 @@ export async function startGestures() {
         });
         video.srcObject = stream;
         await video.play();
-        callbacks.onStatus('已就绪 · 伸出手掌试试');
+        callbacks.onStatus('已就绪 · 试试 ✊ / ☝️ / ✌️ / 🖐️');
         lastVideoTime = -1;
-        wasPinching = false;
-        lastPinchTriggerAt = 0;
+        wasPointing = false;
+        lastPointTriggerAt = 0;
+        candidateGesture = 'NONE';
+        candidateFrames = 0;
         loop();
         return true;
     } catch (err) {
@@ -90,7 +96,9 @@ export async function startGestures() {
 export function stopGestures() {
     STATE.hand.enabled = false;
     STATE.hand.detected = false;
-    wasPinching = false;
+    wasPointing = false;
+    candidateGesture = 'NONE';
+    candidateFrames = 0;
 
     if (rafId) {
         cancelAnimationFrame(rafId);
@@ -124,6 +132,50 @@ function loop() {
     }
 }
 
+/**
+ * 依据各手指尖与指中节（PIP）到手腕的比值判断伸直/弯曲：
+ * 不受手掌远近、轻微歪斜影响，比捏合手势稳得多！
+ */
+function classifyHandGesture(lm, handSize) {
+    const wrist = lm[0];
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / handSize;
+
+    const fingerState = (pipIdx, tipIdx, minTipDist = 1.42) => {
+        const dTip = dist(lm[tipIdx], wrist);
+        const dPip = dist(lm[pipIdx], wrist);
+        const extended = dTip > dPip * 1.13 && dTip > minTipDist;
+        const curled = dTip < dPip * 1.10 || dTip < 1.38;
+        return { extended, curled, dTip, dPip };
+    };
+
+    const index = fingerState(6, 8, 1.44);
+    const middle = fingerState(10, 12, 1.46);
+    const ring = fingerState(14, 16, 1.38);
+    const pinky = fingerState(18, 20, 1.26);
+
+    // ☝️ 比 1（竖食指）：仅食指明显伸直，其余三指不伸直（哪怕自然半弯也能轻松秒识别！）
+    if (index.extended && !middle.extended && !ring.extended && !pinky.extended) {
+        return 'POINT_ONE';
+    }
+
+    // ✌️ 比 2（比耶）：食指与中指伸直，无名指与小指未伸直
+    if (index.extended && middle.extended && !ring.extended && !pinky.extended) {
+        return 'VICTORY';
+    }
+
+    // 🖐️ 五指张开：四指同时明显伸展
+    if (index.extended && middle.extended && ring.extended && pinky.extended) {
+        return 'OPEN_PALM';
+    }
+
+    // ✊ 握拳：四指全部收拢
+    if (index.curled && middle.curled && ring.curled && pinky.curled) {
+        return 'FIST';
+    }
+
+    return 'NONE';
+}
+
 function handleResult(result) {
     const canvas = document.getElementById('hand-canvas');
     const ctx = canvas.getContext('2d');
@@ -135,13 +187,14 @@ function handleResult(result) {
 
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
+        wasPointing = false;
+        candidateGesture = 'NONE';
+        candidateFrames = 0;
         callbacks.onStatus('等待手部进入画面…');
         return;
     }
 
     const lm = result.landmarks[0];
-    drawSkeleton(ctx, lm, canvas.width, canvas.height);
-
     const wrist = lm[0];
     const midMcp = lm[9];
     const handSize = Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y);
@@ -155,48 +208,48 @@ function handleResult(result) {
     STATE.hand.x = -(midMcp.x - 0.5) * 2;
     STATE.hand.y = (midMcp.y - 0.5) * 2;
 
-    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / handSize;
-    const dIndex = dist(lm[8], wrist);
-    const dMiddle = dist(lm[12], wrist);
-    const dRing = dist(lm[16], wrist);
-    const dPinky = dist(lm[20], wrist);
+    const rawGesture = classifyHandGesture(lm, handSize);
+    drawSkeleton(ctx, lm, canvas.width, canvas.height, rawGesture === 'POINT_ONE');
 
-    const avgExt = (dIndex + dMiddle + dRing + dPinky) / 4;
-    const pinch = dist(lm[4], lm[8]);
-
-    // ✌️ 比耶：食指与中指伸展，无名指与小指弯曲
-    const isVictory = dIndex > 1.72 && dMiddle > 1.72 && dRing < 1.38 && dPinky < 1.32 && pinch > 0.45;
-    const g = CONFIG.gestures;
-    const isPinching = pinch < g.pinchRatio;
-    if (!isPinching) {
-        wasPinching = false;
+    if (rawGesture === candidateGesture) {
+        candidateFrames++;
+    } else {
+        candidateGesture = rawGesture;
+        candidateFrames = 1;
     }
 
-    if (isVictory) {
+    // 连续 3 帧命中同一手势再触发，干脆利落不乱跳
+    if (candidateFrames < 3) return;
+
+    if (rawGesture !== 'POINT_ONE') {
+        wasPointing = false;
+    }
+
+    if (rawGesture === 'VICTORY') {
         const now = performance.now();
         if (now - lastWeatherSwitchAt > 1800) {
             lastWeatherSwitchAt = now;
             callbacks.onCycleWeather();
         }
-        callbacks.onStatus('✌️ 比耶 · 切换墨尔本一日四季');
-    } else if (avgExt < g.fistExtensionRatio) {
+        callbacks.onStatus('✌️ 比 2 · 切换墨尔本一日四季');
+    } else if (rawGesture === 'FIST') {
         if (STATE.mode !== 'TREE') callbacks.onModeChange('TREE');
         callbacks.onStatus('✊ 握拳 · 聚合成圣诞树');
-    } else if (isPinching) {
+    } else if (rawGesture === 'POINT_ONE') {
         const now = performance.now();
-        if (STATE.mode !== 'FOCUS' || (!wasPinching && now - lastPinchTriggerAt > 1100)) {
-            lastPinchTriggerAt = now;
-            wasPinching = true;
+        if (STATE.mode !== 'FOCUS' || (!wasPointing && now - lastPointTriggerAt > 900)) {
+            lastPointTriggerAt = now;
+            wasPointing = true;
             callbacks.onModeChange('FOCUS');
         }
-        callbacks.onStatus('🤏 捏合 · 展示相册照片（松开再捏切下一张）');
-    } else if (avgExt > g.openExtensionRatio) {
+        callbacks.onStatus('☝️ 比 1 · 展示相册照片（放下再比 1 切下一张）');
+    } else if (rawGesture === 'OPEN_PALM') {
         if (STATE.mode !== 'SCATTER') callbacks.onModeChange('SCATTER');
         callbacks.onStatus('🖐️ 张开 · 盛夏星云旋转');
     }
 }
 
-function drawSkeleton(ctx, lm, w, h) {
+function drawSkeleton(ctx, lm, w, h, highlightIndex = false) {
     ctx.strokeStyle = 'rgba(255, 212, 112, 0.72)';
     ctx.lineWidth = 1.6;
     HAND_CONNECTIONS.forEach(([a, b]) => {
@@ -206,10 +259,11 @@ function drawSkeleton(ctx, lm, w, h) {
         ctx.stroke();
     });
 
-    ctx.fillStyle = '#64b5a0';
     lm.forEach((p, idx) => {
+        const isHot = highlightIndex && idx === 8;
+        ctx.fillStyle = isHot ? '#ffe066' : '#64b5a0';
         ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, idx % 4 === 0 ? 3.2 : 2.1, 0, Math.PI * 2);
+        ctx.arc(p.x * w, p.y * h, isHot ? 5.2 : (idx % 4 === 0 ? 3.2 : 2.1), 0, Math.PI * 2);
         ctx.fill();
     });
 }
