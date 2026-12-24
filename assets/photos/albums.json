@@ -1,38 +1,85 @@
 {
-    "version":  1,
-    "defaultAlbum":  "public",
-    "albums":  [
-                   {
-                       "id":  "public",
-                       "label":  "🌟 通用精选相册",
-                       "description":  "不带 ?album= 参数时向所有人展示的公开精选照片（留空则默认仅展示 8 张墨尔本明信片）",
-                       "photos":  [
-
-                                  ]
-                   },
-                   {
-                       "id":  "friends",
-                       "label":  "👯 朋友相册",
-                       "description":  "分享链接附带 ?album=friends 时向朋友们展示的照片库",
-                       "photos":  [
-
-                                  ]
-                   },
-                   {
-                       "id":  "family",
-                       "label":  "🏡 家人相册",
-                       "description":  "分享链接附带 ?album=family 时向家人展示的照片库",
-                       "photos":  [
-
-                                  ]
-                   },
-                   {
-                       "id":  "bestie",
-                       "label":  "💌 挚友专属相册",
-                       "description":  "分享链接附带 ?album=bestie 时向最亲近好友展示的照片库",
-                       "photos":  [
-
-                                  ]
-                   }
-               ]
+  "version": 1,
+  "defaultAlbum": "public",
+  "albums": [
+    {
+      "id": "public",
+      "label": "🌟 通用精选相册",
+      "description": "不带 ?album= 参数时向所有人展示的公开精选照片（留空则默认仅展示 8 张墨尔本明信片）",
+      "photos": []
+    },
+    {
+      "id": "friends",
+      "label": "👯 朋友相册",
+      "description": "分享链接附带 ?album=friends 时向朋友们展示的照片库",
+      "photos": []
+    },
+    {
+      "id": "family",
+      "label": "🏡 家人相册",
+      "description": "分享链接附带 ?album=family 时向家人展示的照片库",
+      "photos": [
+        {
+          "src": "assets/photos/family/20165961cf747b50bc64dcd1e5591ac6.jpg",
+          "title": "墨大毕业季 · 晴空纪念",
+          "date": "24 DEC 2026",
+          "note": "蓝天白云下的 2026 墨尔本大学毕业季，在南半球交出这份答卷，第一时间分享给最爱的家人！"
+        },
+        {
+          "src": "assets/photos/family/85d749e4f7b2e0fcf75e97a154083065.jpg",
+          "title": "手作圣诞家宴 · 水果圣诞树",
+          "date": "24 DEC 2026",
+          "note": "自己做的一整桌丰盛圣诞大餐，还搭了棵草莓青提水果圣诞树！在墨尔本也有好好吃饭哦。"
+        },
+        {
+          "src": "assets/photos/family/8a89c996ed752e91998be775dad6830e.jpg",
+          "title": "盛夏圣诞午宴 · 举杯同庆",
+          "date": "24 DEC 2026",
+          "note": "白桌布、迷你圣诞树与拉炮配上一杯冰爽干杯，替远在南半球的我向家里敬一杯圣诞快乐！"
+        },
+        {
+          "src": "assets/photos/family/125a024db231c26b9adb6bba9b56cbb9.jpg",
+          "title": "墨尔本港湾 · 粉橘晚霞",
+          "date": "24 DEC 2026",
+          "note": "傍晚散步遇见的满天粉橘色晚霞，微风拂过海面，这是墨尔本最温柔的盛夏黄昏。"
+        },
+        {
+          "src": "assets/photos/family/2ad41f2733fcee40a9766962058b0ca3.jpg",
+          "title": "高空窗景 · 熔金日落云海",
+          "date": "24 DEC 2026",
+          "note": "从高楼窗边望出去的 Docklands 落日与远桥，整片天空像被南半球的夕阳点亮了一样。"
+        },
+        {
+          "src": "assets/photos/family/7b3aa3094825f8bea3fdd89297a7dc91.jpg",
+          "title": "百年钟楼 · 墨城旧时光",
+          "date": "24 DEC 2026",
+          "note": "墨尔本市中心的百年复古石雕钟楼与随风飘扬的旗帜，阴天里也透着一份沉静与浪漫。"
+        },
+        {
+          "src": "assets/photos/family/041018ab80458b841edd00589d8115be.jpg",
+          "title": "墨城夜游 · 海底捞与小点心",
+          "date": "24 DEC 2026",
+          "note": "晚上逛完墨尔本市中心，在海底捞招牌前举着小点心留个念，在澳洲也能吃到满满烟火气！"
+        },
+        {
+          "src": "assets/photos/family/9da0411bce19386951cfb609783e14d4.jpg",
+          "title": "墨尔本日常 · 镜前自拍",
+          "date": "24 DEC 2026",
+          "note": "给家里报个平安！最近状态很好、生活自在充实，愿爸爸妈妈和家人都健康平安。"
+        },
+        {
+          "src": "assets/photos/family/d86a7fb9b4f6d2bd8fdb0736159c6053.jpg",
+          "title": "暮色健身房 · 元气打卡",
+          "date": "24 DEC 2026",
+          "note": "傍晚去健身房打卡留念，在澳洲有认真锻炼、保持好状态，大家不用惦记我呀！"
+        }
+      ]
+    },
+    {
+      "id": "bestie",
+      "label": "💌 挚友专属相册",
+      "description": "分享链接附带 ?album=bestie 时向最亲近好友展示的照片库",
+      "photos": []
+    }
+  ]
 }
