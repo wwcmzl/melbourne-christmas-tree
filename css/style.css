@@ -179,6 +179,72 @@ html, body {
     transform: translateY(0);
 }
 
+/* Tree Edition Switcher (Top-Left Floating Pill Selector) */
+.style-switcher {
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    z-index: 30;
+    isolation: isolate;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 10px;
+    border-radius: 16px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+.style-switcher-label {
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
+    color: var(--eucalyptus);
+    padding: 0 4px;
+    font-weight: 600;
+}
+
+.style-switcher-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.style-pill {
+    pointer-events: auto;
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 11px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.style-pill:hover {
+    background: var(--glass-hover);
+    border-color: rgba(255, 212, 112, 0.42);
+    color: #fff8e1;
+}
+
+.style-pill.active {
+    background: linear-gradient(135deg, rgba(255, 212, 112, 0.28), rgba(242, 122, 84, 0.24));
+    border-color: rgba(255, 212, 112, 0.75);
+    color: #fff7d6;
+    box-shadow: 0 0 14px rgba(255, 200, 87, 0.22);
+}
+
 /* Focus Caption + Interactive Postcard Gallery Bar */
 .focus-caption {
     position: fixed;
@@ -722,4 +788,8 @@ kbd {
     .dock-btn, .action-btn { padding: 5px 8px; font-size: 11.5px; }
     .hint-bar { display: none; }
     #webcam-panel { width: 150px; right: 10px; bottom: 132px; }
+    .style-switcher { top: auto; bottom: 118px; left: 50%; transform: translateX(-50%); flex-direction: row; padding: 5px 7px; }
+    .style-switcher-label { display: none; }
+    .style-switcher-list { flex-direction: row; }
+    .style-pill { padding: 4px 8px; font-size: 11px; }
 }

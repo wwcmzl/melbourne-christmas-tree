@@ -50,9 +50,25 @@
             <span id="melb-clock">MELBOURNE AEDT</span>
         </div>
         <h1 class="main-title">Melbourne Christmas</h1>
-        <p class="subtitle" id="header-subtitle">南半球盛夏 · 桉树金合欢 · 南十字星夜</p>
+        <p class="subtitle" id="header-subtitle">红丝绒蝴蝶结 · 澳网网球 · 橄榄球 · 蓝白路牌 · 迷你地标挂件</p>
         <div id="weather-toast" class="weather-toast" aria-live="polite"></div>
     </header>
+
+    <!-- Tree Edition Switcher (Top-Left Floating Pill Selector) -->
+    <aside class="style-switcher hud-element" id="style-switcher" aria-label="圣诞树版本切换">
+        <div class="style-switcher-label">MELBOURNE TREE EDITIONS</div>
+        <div class="style-switcher-list" role="group" aria-label="选择圣诞树风格">
+            <button type="button" class="style-pill active" data-tree-style="city" id="btn-tree-city" title="墨尔本城市地标树：红丝绒蝴蝶结、澳网网球、橄榄球、蓝白路牌、迷你地标 (快捷键 1)">
+                <span class="ico">🏙️</span><span>墨尔本地标树</span>
+            </button>
+            <button type="button" class="style-pill" data-tree-style="langham" id="btn-tree-langham" title="朗廷粉金玫瑰树：腮红粉牡丹、香槟星花、珠光银球、粉大理石圆毯 (快捷键 2)">
+                <span class="ico">🌸</span><span>朗廷粉金玫瑰</span>
+            </button>
+            <button type="button" class="style-pill" data-tree-style="botanical" id="btn-tree-botanical" title="盛夏桉树金合欢：银蓝桉树叶、澳洲金合欢、蓝花楹紫晶、七角联邦星 (快捷键 3)">
+                <span class="ico">🌿</span><span>桉树金合欢</span>
+            </button>
+        </div>
+    </aside>
 
     <!-- Active Postcard Focus Toolbar (Interactive, with 3-style badge, flip, prev/next) -->
     <div id="focus-caption" class="focus-caption hud-element" hidden>
@@ -132,7 +148,7 @@
         </div>
 
         <div class="hint-bar">
-            拖拽旋转 · 滚轮缩放 · 点击明信片特写与 3D 翻面 · 点击电车响铃 · <kbd>←</kbd><kbd>→</kbd> 切卡 · <kbd>H</kbd> 隐藏界面
+            拖拽旋转 · 滚轮缩放 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切换三款墨尔本圣诞树 · 点击明信片特写与 3D 翻面 · 点击电车响铃 · <kbd>H</kbd> 隐藏界面
         </div>
     </nav>
 
@@ -197,13 +213,13 @@
 
             <div class="modal-grid">
                 <div class="modal-section">
-                    <h3>🎨 三风格精绘明信片与墨尔本彩蛋</h3>
+                    <h3>🎨 三款墨尔本圣诞树与精雕建筑群</h3>
                     <ul>
-                        <li><strong>🎨 复古旅行海报</strong>：弗林德斯车站电车、布莱顿彩虹小屋、雅拉河畔天际线</li>
-                        <li><strong>🌸 暖调水彩手绘</strong>：巷弄 Flat White 咖啡、树梢考拉金合欢、圣基尔达小企鹅</li>
-                        <li><strong>✨ 孔版印刷胶片</strong>：南十字星夜空、七角联邦星与蓝花楹圣诞花环</li>
-                        <li><strong>↻ 3D 翻面与防遮拦</strong>：展开特写时粒子自动退散成光环，点击卡片即可翻转查看澳洲邮票与背面祝福</li>
-                        <li><strong>🚋 复古叮叮电车 &amp; 一日四季</strong>：点击电车敲响铜铃，一键切换落日/星夜/阵雨/烟花</li>
+                        <li><strong>🏙️ 墨尔本地标树 (1)</strong>：致敬圣保罗大教堂前经典圣诞树——双层镂空金星、满树红丝绒蝴蝶结、澳网网球、AFL 橄榄球、AC/DC Lane 蓝白路牌与迷你地标挂件</li>
+                        <li><strong>🌸 朗廷粉金玫瑰 (2)</strong>：致敬墨尔本朗廷酒店经典粉金树——腮红粉牡丹玫瑰、香槟金星花、珠光银球与粉色大理石圆毯</li>
+                        <li><strong>🌿 桉树金合欢 (3)</strong>：南半球原生植物美学——银蓝桉树叶、澳洲国花金合欢、蓝花楹紫晶与七角联邦星</li>
+                        <li><strong>🏛️ 精雕雅拉河六大地标</strong>：弗林德斯车站穹顶与排钟、圣保罗大教堂三尖塔、艺术中心镂空塔裙、尤里卡金顶与 88 层悬空玻璃盒、维州州立图书馆八柱廊与王子桥</li>
+                        <li><strong>↻ 三风格明信片 &amp; 3D 翻面</strong>：展开特写自动触发防遮拦散景光环，点击卡片即可翻转查看澳洲邮票、邮戳与背面祝福</li>
                     </ul>
                 </div>
 

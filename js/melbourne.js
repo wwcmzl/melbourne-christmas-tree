@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
 import { scene } from './scene.js';
+import { buildSculptedMelbourneLandmarks, updateMelbourneLandmarks } from './landmarks.js';
 
 let tramRoot = null;
 let tramAngle = 0.72;
@@ -29,7 +30,7 @@ let autoFireworkTimer = 0;
 export function buildMelbourneAtmosphere(quality) {
     softCircleTex = createSoftBokehTexture();
     createTramTrackAndTram();
-    createMelbourneSkyline();
+    buildSculptedMelbourneLandmarks();
     createAmbientWeatherParticles(quality.ambientCount);
     createSunshowerRainStreaks(340);
 }
@@ -225,164 +226,6 @@ export function triggerTramSparkBurst() {
     }
 }
 
-/** 2. 连绵大气的雅拉河畔墨尔本 CBD & Southbank 天际线（贴地堤岸 + 建筑暖光微窗 + 标志性地标） */
-function createMelbourneSkyline() {
-    const skyline = new THREE.Group();
-    skyline.position.y = CONFIG.tree.waterY - 0.1;
-
-    const winTex = createBuildingWindowsTexture();
-    const towerMat = new THREE.MeshStandardMaterial({
-        color: 0x162238,
-        emissive: 0x262018,
-        emissiveMap: winTex,
-        emissiveIntensity: 0.72,
-        roughness: 0.85,
-        metalness: 0.18,
-    });
-    const darkBaseMat = new THREE.MeshStandardMaterial({
-        color: 0x091120,
-        roughness: 0.9,
-        metalness: 0.1,
-    });
-    const goldCrownMat = new THREE.MeshStandardMaterial({
-        color: 0xf4c44e,
-        emissive: 0xc28a1d,
-        emissiveIntensity: 0.75,
-        metalness: 0.85,
-        roughness: 0.2,
-    });
-    const spireGlowMat = new THREE.MeshBasicMaterial({ color: 0xffebb3 });
-
-    const radius = 64;
-
-    // 连续的南岸堤坝底座，让整片天际线稳稳贴合雅拉河水面，绝不悬空
-    const bankGeo = new THREE.CylinderGeometry(radius + 2.5, radius + 3.2, 2.2, 72, 1, true, Math.PI * 0.45, Math.PI * 1.12);
-    const bankMesh = new THREE.Mesh(bankGeo, new THREE.MeshBasicMaterial({
-        color: 0x091120,
-        side: THREE.DoubleSide,
-    }));
-    bankMesh.position.y = 0.9;
-    skyline.add(bankMesh);
-
-    // 密集排布的 34 座墨尔本 CBD & Southbank 建筑群，左右两翼错落有致
-    const totalSlots = 34;
-    for (let i = 0; i < totalSlots; i++) {
-        const frac = i / (totalSlots - 1);
-        const angle = -2.65 + frac * 2.18; // 后半圆弧清晰环绕背景
-
-        // 在黄金左右两翼嵌入三大标志性墨尔本地标
-        const isEureka = i === 9;        // 左侧尤里卡金顶大厦
-        const isFlinders = i === 22;     // 右侧弗林德斯街火车站
-        const isArtsCentre = i === 25;   // 右侧墨尔本艺术中心发光尖塔
-
-        const g = new THREE.Group();
-        const rOffset = (i % 3 === 0 ? -1.8 : 0.8);
-        const r = radius + rOffset;
-        g.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
-        g.lookAt(0, 0, 0);
-
-        if (isEureka) {
-            const w = 3.5, h = 23.5, d = 3.4;
-            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
-            body.position.y = h / 2;
-            g.add(body);
-            // 尤里卡标志性顶部 10 层镀金玻璃皇冠
-            const crown = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 3.8, d + 0.08), goldCrownMat);
-            crown.position.y = h - 2.2;
-            g.add(crown);
-            // 标志性红金竖线
-            const redStripe = new THREE.Mesh(
-                new THREE.BoxGeometry(0.18, h * 0.72, 0.14),
-                new THREE.MeshBasicMaterial({ color: 0xe63946 })
-            );
-            redStripe.position.set(w * 0.34, h * 0.56, d / 2 + 0.08);
-            g.add(redStripe);
-        } else if (isFlinders) {
-            const w = 8.4, h = 4.6, d = 3.6;
-            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), darkBaseMat);
-            body.position.y = h / 2;
-            g.add(body);
-            // 标志性铜绿大穹顶 + 两侧小尖塔
-            const domeMat = new THREE.MeshStandardMaterial({
-                color: 0x3b8c7a,
-                emissive: 0x1a473d,
-                emissiveIntensity: 0.72,
-            });
-            const mainDome = new THREE.Mesh(
-                new THREE.SphereGeometry(2.15, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-                domeMat
-            );
-            mainDome.position.set(0, h, 0);
-            g.add(mainDome);
-            [-3.1, 3.1].forEach((tx) => {
-                const subDome = new THREE.Mesh(new THREE.ConeGeometry(0.72, 2.1, 8), domeMat);
-                subDome.position.set(tx, h + 1.0, 0);
-                g.add(subDome);
-            });
-            // 暖金时钟立面光带
-            const archStrip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.42, 0.16), goldCrownMat);
-            archStrip.position.set(0, h * 0.54, d / 2 + 0.08);
-            g.add(archStrip);
-        } else if (isArtsCentre) {
-            const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 4.2, 8), darkBaseMat);
-            base.position.y = 2.1;
-            g.add(base);
-            // 标志性镂空发光白色尖塔 (Arts Centre Spire)
-            const spire = new THREE.Mesh(
-                new THREE.ConeGeometry(2.1, 17.5, 6, 3, true),
-                new THREE.MeshBasicMaterial({
-                    color: 0xfff0c2,
-                    wireframe: true,
-                    transparent: true,
-                    opacity: 0.62,
-                })
-            );
-            spire.position.y = 4.2 + 8.75;
-            g.add(spire);
-            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), spireGlowMat);
-            tip.position.y = 4.2 + 17.6;
-            g.add(tip);
-        } else {
-            // 错落有致的 CBD 建筑轮廓（中央略低以突出前景圣诞树，两翼微高）
-            const distFromCenter = Math.abs(frac - 0.5) * 2.0;
-            const w = 2.6 + ((i * 19) % 24) * 0.12;
-            const h = 4.2 + ((i * 37) % 10) * (0.75 + distFromCenter * 0.85);
-            const d = 2.8 + ((i * 13) % 10) * 0.15;
-            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
-            body.position.y = h / 2;
-            g.add(body);
-        }
-
-        skyline.add(g);
-    }
-
-    scene.add(skyline);
-}
-
-/** 写字楼夜间微光窗格贴图 */
-function createBuildingWindowsTexture() {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, 64, 128);
-
-    for (let row = 4; row < 120; row += 8) {
-        for (let col = 4; col < 60; col += 8) {
-            if (Math.random() < 0.24) {
-                ctx.fillStyle = Math.random() < 0.72 ? '#ffdf9e' : '#8fd8ff';
-                ctx.fillRect(col, row, 4, 4);
-            }
-        }
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-}
-
 /** 3A. 圆形柔焦散景环境粒子（盛夏金合欢暖光花粉与萤火虫） */
 function createAmbientWeatherParticles(count) {
     ambientCount = count;
@@ -518,6 +361,8 @@ export function launchFirework(customOrigin = null) {
 }
 
 export function updateMelbourneAtmosphere(dt, elapsed) {
+    updateMelbourneLandmarks(elapsed);
+
     // 1. 复古叮叮电车绕轨行驶
     if (tramRoot) {
         STATE.tramBoost = Math.max(0, STATE.tramBoost - dt * 1.4);

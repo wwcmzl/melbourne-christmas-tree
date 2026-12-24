@@ -79,6 +79,29 @@ export const MELBOURNE_THEMES = {
 
 export const THEME_ORDER = ['sunset', 'southernCross', 'sunshower', 'fireworks'];
 
+export const TREE_STYLES = {
+    city: {
+        id: 'city',
+        shortLabel: '墨尔本地标树',
+        label: '🏙️ 墨尔本城市地标树 · St Paul’s & Swanston St Edition',
+        subtitle: '红丝绒蝴蝶结 · 澳网网球 · 橄榄球 · 蓝白路牌 · 迷你地标挂件',
+    },
+    langham: {
+        id: 'langham',
+        shortLabel: '朗廷粉金玫瑰',
+        label: '🌸 朗廷粉金玫瑰树 · The Langham Blush & Gold Edition',
+        subtitle: '腮红粉牡丹玫瑰 · 香槟金圣诞星花 · 珠光银球 · 粉大理石圆毯',
+    },
+    botanical: {
+        id: 'botanical',
+        shortLabel: '桉树金合欢',
+        label: '🌿 南半球盛夏桉树 · Eucalyptus & Golden Wattle Edition',
+        subtitle: '银蓝桉树叶 · 澳洲金合欢 · 蓝花楹紫晶 · 七角联邦星',
+    },
+};
+
+export const TREE_STYLE_ORDER = ['city', 'langham', 'botanical'];
+
 export const CONFIG = {
     palette: {
         eucalyptusDark: 0x0c3d32,
@@ -125,6 +148,7 @@ export const CONFIG = {
 
 export const STATE = {
     mode: 'TREE',              // 'TREE' | 'SCATTER' | 'FOCUS'
+    treeStyle: 'city',         // 'city' | 'langham' | 'botanical'
     weather: 'sunset',         // keyof MELBOURNE_THEMES
     focusTarget: null,         // THREE.Object3D (Polaroid mesh)
     cardFlipped: false,        // 特写模式下是否已翻到澳洲明信片背面

@@ -2,7 +2,7 @@
  * 墨尔本南半球互动 3D 圣诞树 — 主入口
  */
 import * as THREE from 'three';
-import { STATE, THEME_ORDER, detectQuality } from './config.js';
+import { STATE, THEME_ORDER, TREE_STYLE_ORDER, detectQuality } from './config.js';
 import {
     initScene,
     scene,
@@ -15,7 +15,7 @@ import {
     applyThemeTargets,
     updateSceneEnvironment,
 } from './scene.js';
-import { buildMelbourneTree, updateMelbourneTree } from './tree.js';
+import { buildMelbourneTree, rebuildMelbourneTree, updateMelbourneTree } from './tree.js';
 import {
     buildMelbourneAtmosphere,
     updateMelbourneAtmosphere,
@@ -46,6 +46,7 @@ import {
 import {
     initUI,
     applyHeaderPersonalization,
+    syncTreeStyleUI,
     syncModeUI,
     syncFlipButtonUI,
     syncWeatherUI,
@@ -64,7 +65,18 @@ function parseUrlPersonalization() {
     const params = new URLSearchParams(window.location.search);
     const to = (params.get('to') || '').trim().slice(0, 28);
     const msg = (params.get('msg') || '').trim().slice(0, 100);
+    const tree = (params.get('tree') || '').trim().toLowerCase();
     STATE.personalization = { to, msg };
+    if (TREE_STYLE_ORDER.includes(tree)) {
+        STATE.treeStyle = tree;
+    }
+}
+
+function setTreeStyle(styleId) {
+    if (!TREE_STYLE_ORDER.includes(styleId) || styleId === STATE.treeStyle) return;
+    rebuildMelbourneTree(styleId, true);
+    syncTreeStyleUI(styleId, true);
+    playShimmer(true);
 }
 
 function getFocusedCardObject() {
@@ -238,7 +250,10 @@ function setupKeyboardShortcuts() {
     window.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
         const key = e.key.toLowerCase();
-        if (key === 't') setMode('TREE');
+        if (key === '1') setTreeStyle('city');
+        else if (key === '2') setTreeStyle('langham');
+        else if (key === '3') setTreeStyle('botanical');
+        else if (key === 't') setMode('TREE');
         else if (key === 's') setMode('SCATTER');
         else if (key === 'f') setMode('FOCUS');
         else if (key === 'r' && STATE.mode === 'FOCUS') toggleFlip();
@@ -303,6 +318,7 @@ function boot() {
 
     initUI({
         setMode,
+        setTreeStyle,
         stepCard,
         toggleFlip,
         applyPersonalPreview,
@@ -316,6 +332,7 @@ function boot() {
 
     setupCanvasInteractions();
     setupKeyboardShortcuts();
+    syncTreeStyleUI(STATE.treeStyle, false);
     syncModeUI(STATE.mode);
 
     animate();

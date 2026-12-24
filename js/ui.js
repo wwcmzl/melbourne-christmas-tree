@@ -1,7 +1,7 @@
 /**
  * HUD 交互控制、三风格明信片画廊控制条、好友专属分享链接生成器、墨尔本实时 AEDT 时钟与贺卡导出
  */
-import { MELBOURNE_THEMES, STATE } from './config.js';
+import { MELBOURNE_THEMES, TREE_STYLES, STATE } from './config.js';
 import { composer, renderer } from './scene.js';
 import { photoCards, getCardIndex } from './photos.js';
 
@@ -19,6 +19,11 @@ export function initUI(handlers) {
     // 墨尔本一日四季天气按钮
     document.querySelectorAll('[data-weather]').forEach((btn) => {
         btn.addEventListener('click', () => handlers.setWeather(btn.dataset.weather));
+    });
+
+    // 三款墨尔本圣诞树版本切换按钮
+    document.querySelectorAll('[data-tree-style]').forEach((btn) => {
+        btn.addEventListener('click', () => handlers.setTreeStyle(btn.dataset.treeStyle));
     });
 
     // 明信片特写工具条：上一张 / 3D 翻面 / 下一张 / 返回
@@ -84,6 +89,9 @@ function setupShareModal(handlers) {
     const updateShareUrl = () => {
         const url = new URL(window.location.href);
         url.search = '';
+        if (STATE.treeStyle && STATE.treeStyle !== 'city') {
+            url.searchParams.set('tree', STATE.treeStyle);
+        }
         const to = toInput.value.trim();
         const msg = msgInput.value.trim();
         if (to) url.searchParams.set('to', to);
@@ -126,9 +134,17 @@ export function applyHeaderPersonalization() {
     const sub = document.getElementById('header-subtitle');
     if (!sub) return;
     const to = STATE.personalization?.to;
-    sub.textContent = to
-        ? `For ${to} · 南半球盛夏 · 桉树金合欢 · 南十字星夜`
-        : '南半球盛夏 · 桉树金合欢 · 南十字星夜';
+    const styleSub = TREE_STYLES[STATE.treeStyle]?.subtitle || '南半球盛夏 · 桉树金合欢 · 南十字星夜';
+    sub.textContent = to ? `For ${to} · ${styleSub}` : styleSub;
+}
+
+export function syncTreeStyleUI(styleId, announce = true) {
+    document.querySelectorAll('[data-tree-style]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.treeStyle === styleId);
+    });
+    applyHeaderPersonalization();
+    const info = TREE_STYLES[styleId];
+    if (announce && info) showToast(info.label);
 }
 
 export function syncModeUI(mode, cardInfo = null) {
