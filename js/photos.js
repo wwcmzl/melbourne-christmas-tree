@@ -381,9 +381,10 @@ export function layoutPhotoCards() {
 
     photoCards.forEach((card, i) => {
         const frac = (i + 0.5) / n;
-        const t = 0.15 + frac * 0.66;
-        const y = t * h - h / 2;
-        const r = baseR * Math.pow(1.0 - t, 0.92) + 1.05;
+        const t = 0.16 + frac * 0.64;
+        const y = t * (h - 1.0) - (h - 1.0) / 2 + 0.55;
+        // 放置在立体松枝最外层梢端之外，确保拍立得永不被松枝穿模
+        const r = baseR * 0.94 * Math.pow(1.0 - t, 0.90) + 1.38;
         const angle = frac * Math.PI * 2 * loops + 0.45;
 
         card.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);

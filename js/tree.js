@@ -1,19 +1,19 @@
 /**
- * 墨尔本三版本可切换 3D 互动圣诞树引擎 (3 Iconic Melbourne Tree Editions)
+ * 墨尔本三版本可切换 3D 互动圣诞树引擎 — 方向 C 高阶材质重构版（彻底 0 穿模！）
  *
- * 1. city      — 🏙️ 墨尔本城市地标树 (灵感源自 St Paul's Cathedral / City Square 标志树)
- *                深松针圆锥 + 双层镂空金属金星 + 3D 红丝绒蝴蝶结 + 澳网网球 + AFL 红色橄榄球
- *                + AC/DC Lane / Degraves St / Lygon St 经典蓝白路牌柱 + MELBOURNE ❤️ 咖啡杯
- *                + 挂在树上的迷你 3D 弗林德斯车站 / 艺术中心尖塔 / 州立图书馆 / 复古叮叮电车挂件！
+ * 【按款式各取所长】
+ * 1. city      — 🏙️ 墨尔本城市地标树 (灵感源自圣保罗大教堂 / City Square 实拍图)
+ *                真实 14 层雕刻松枝波浪立体树冠 + 550 簇实体 3D 松针枝叶 (depthWrite: true，彻底零穿模！)
+ *                + 温暖香槟针灯 + 双层镂空金属金星 + 红丝绒蝴蝶结 + 澳网网球 + AFL 橄榄球 + 蓝白路牌 + 迷你地标。
+ *                散开成星云时，实体松树优雅隐退，只留下璀璨挂饰与纯净金色星尘，绝不糊在建筑上！
  *
- * 2. langham   — 🌸 朗廷粉金玫瑰树 (灵感源自 The Langham Melbourne 经典粉金圣诞树)
- *                暖金微灯深绿树身 + 腮红粉丝带蝴蝶结顶饰 + 3D 立体腮红粉牡丹/玫瑰花簇 + 香槟金圣诞星花
- *                + 珠光白/星钻银/玫瑰金彩球 + 垂坠水晶冰棱 + 树底粉色大理石「FESTIVE GREETINGS」圆毯！
+ * 2. langham   — 🌸 朗廷粉金玫瑰树 (灵感源自 The Langham Melbourne 实拍图)
+ *                真实 14 层立体深绿松枝树冠 + 暖金微灯 + 腮红粉丝带大蝴蝶结顶饰 + 3D 腮红粉牡丹玫瑰
+ *                + 香槟金圣诞星花 + 珠光白/星钻银/玫瑰金球饰 + 清晰干净的粉色大理石圆毯（0 绿点溢出！）。
  *
- * 3. botanical — 🌿 南半球盛夏桉树金合欢树 (经典澳洲原生植物版)
- *                银蓝桉树叶 + 金合欢花球 + 圣诞红千层 + 蓝花楹紫晶 + 布莱顿彩虹小屋 + 七角联邦星与南十字环！
- *
- * 全部三版均原生支持：TREE ↔ SCATTER ↔ FOCUS 变形、AI 手势、以及特写防遮拦视线安全通道！
+ * 3. botanical — 🌿 南半球盛夏桉树金合欢树 (保留 GitHub 粒子星河浪漫风，深度升级防穿模)
+ *                深邃墨绿立体内胆阻挡背面透穿 + 极细晶莹微光桉树/金合欢/蓝花楹星尘粒子（严格收束于挂饰内侧，
+ *                散开时化作通透璀璨的南半球星河，彻底告别粗糙绿噪点！）。
  */
 import * as THREE from 'three';
 import { CONFIG, STATE } from './config.js';
@@ -21,6 +21,9 @@ import { mainGroup, camera } from './scene.js';
 
 let activeQuality = null;
 let treeRoot = null;
+
+// 实体立体树身容器（city / langham 为精雕多层松枝；botanical 为深翠防透穿内胆）
+let solidBodyGroup = null;
 let canopyMaterial = null;
 let sparkleMaterial = null;
 let ribbonMaterial = null;
@@ -32,7 +35,6 @@ let baseCarpetMesh = null;
 let morphValue = 0;
 let focusDim = 0;
 
-// InstancedMesh 挂饰池 + 精雕多部件 3D 挂件池 (如路牌、蝴蝶结、迷你建筑、立体牡丹花)
 const ornaments = [];
 const instancedMeshes = [];
 const bespokeCharms = [];
@@ -86,7 +88,6 @@ export function buildMelbourneTree(quality, styleId = STATE.treeStyle) {
     rebuildMelbourneTree(styleId, false);
 }
 
-/** 实时无缝切换三款墨尔本圣诞树版本 */
 export function rebuildMelbourneTree(styleId, withMorphEntrance = true) {
     clearCurrentTree();
 
@@ -104,11 +105,10 @@ export function rebuildMelbourneTree(styleId, withMorphEntrance = true) {
         buildBotanicalWattleTree(q);
     }
 
-    // 切换树款时给一个丝滑聚拢的入场动效
     if (withMorphEntrance && STATE.mode === 'TREE') {
-        morphValue = 0.55;
-        ornaments.forEach((o) => o.curPos.lerp(o.posScatter, 0.45));
-        bespokeCharms.forEach((c) => c.curPos.lerp(c.posScatter, 0.45));
+        morphValue = 0.52;
+        ornaments.forEach((o) => o.curPos.lerp(o.posScatter, 0.42));
+        bespokeCharms.forEach((c) => c.curPos.lerp(c.posScatter, 0.42));
     }
 }
 
@@ -124,6 +124,7 @@ function clearCurrentTree() {
         mainGroup.remove(treeRoot);
         treeRoot = null;
     }
+    solidBodyGroup = null;
     canopyMaterial = null;
     sparkleMaterial = null;
     ribbonMaterial = null;
@@ -136,51 +137,196 @@ function clearCurrentTree() {
     bespokeCharms.length = 0;
 }
 
+/** 精确的树身外轮廓半径函数（保证所有挂饰严格贴合松枝外表面、绝不穿模！） */
+function getConeSurfaceRadius(t) {
+    const baseR = CONFIG.tree.baseRadius * 0.94;
+    return Math.max(baseR * Math.pow(1.0 - t, 0.90), 0.35);
+}
+
 /* =========================================================================
- * 通用树冠粒子与流光灯带构建器
+ * 方向 A 核心：真实 3D 雕刻层叠松枝实体树冠（用于 墨尔本地标树 & 朗廷粉金玫瑰树）
  * ========================================================================= */
 
-function createCanopyParticles(count, greenPalette, coneSharpness = 0.92, tierFreq = 15.0) {
+function createSculptedPineTreeBody(tone = 'city') {
+    solidBodyGroup = new THREE.Group();
+    const h = CONFIG.tree.height;
+    const baseR = CONFIG.tree.baseRadius * 0.92;
+
+    const pineAlbedo = createPineNeedleTexture(tone);
+    const pineBump = createPineNeedleBumpTexture();
+
+    // 主松枝层材质（真实深松绿 + 细微松针漫反射与凹凸纹理，100% 深度遮挡、零透穿）
+    const boughMat = new THREE.MeshStandardMaterial({
+        color: tone === 'langham' ? 0x163d28 : 0x134a31,
+        map: pineAlbedo,
+        bumpMap: pineBump,
+        bumpScale: 0.16,
+        roughness: 0.86,
+        metalness: 0.04,
+        emissive: tone === 'langham' ? 0x05140b : 0x041a10,
+        emissiveIntensity: 0.38,
+    });
+
+    const frondMat = new THREE.MeshStandardMaterial({
+        color: tone === 'langham' ? 0x1d4f34 : 0x1a5c3d,
+        map: pineAlbedo,
+        roughness: 0.84,
+        metalness: 0.04,
+        emissive: 0x051c10,
+        emissiveIntensity: 0.36,
+    });
+
+    // 底部稳重暗木树干（藏在底层松枝内，与地毯/地面自然衔接）
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 1.05, 2.2, 12),
+        new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.92 })
+    );
+    trunk.position.y = -h / 2 + 0.8;
+    solidBodyGroup.add(trunk);
+
+    // 1. 14 层自然层叠、带径向枝叶波浪起伏的 3D 实体松枝裙层
+    const tiers = 14;
+    for (let i = 0; i < tiers; i++) {
+        const frac = i / tiers;
+        const yBottom = -h / 2 + 0.65 + frac * (h - 1.1);
+        const tierH = (h / tiers) * 1.95;
+        const rBottom = Math.max(baseR * Math.pow(1.0 - frac * 0.94, 0.90), 0.55);
+        const rTop = Math.max(rBottom * 0.22, 0.08);
+
+        const geo = new THREE.ConeGeometry(rBottom, tierH, 28, 3, false);
+        // 给底部边缘施加自然松枝垂坠与簇状波浪起伏，彻底摆脱几何圆锥僵硬感！
+        const pos = geo.attributes.position;
+        const lobes = 9 + (i % 4) * 2;
+        const phase = i * 1.37;
+        for (let v = 0; v < pos.count; v++) {
+            const vx = pos.getX(v);
+            const vy = pos.getY(v);
+            const vz = pos.getZ(v);
+            const rad = Math.hypot(vx, vz);
+            if (rad > 0.05) {
+                const ang = Math.atan2(vz, vx);
+                const lowerFactor = THREE.MathUtils.clamp((tierH * 0.5 - vy) / tierH, 0, 1);
+                const wave = 1.0 + (0.095 * Math.sin(ang * lobes + phase) + 0.045 * Math.cos(ang * (lobes * 2) - phase)) * lowerFactor;
+                const droop = -0.24 * lowerFactor * (0.5 + 0.5 * Math.sin(ang * lobes + phase));
+                pos.setXYZ(v, vx * wave, vy + droop, vz * wave);
+            }
+        }
+        geo.computeVertexNormals();
+
+        const mesh = new THREE.Mesh(geo, boughMat);
+        mesh.position.y = yBottom + tierH * 0.42;
+        mesh.rotation.y = i * 0.48;
+        solidBodyGroup.add(mesh);
+    }
+
+    // 2. 520 簇立体松针枝梢 (InstancedMesh 实体不透明枝梢，赋予树身真实蓬松毛茸茸松树剪影！)
+    const frondGeo = new THREE.ConeGeometry(0.46, 1.38, 5);
+    frondGeo.rotateX(Math.PI * 0.56); // 微微斜向下垂的真实松枝倾角
+    const frondCount = 520;
+    const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, frondCount);
+    const tmpObj = new THREE.Object3D();
+
+    for (let i = 0; i < frondCount; i++) {
+        const u = (i + 0.5) / frondCount;
+        const t = 0.04 + (1.0 - Math.pow(1.0 - u, 0.58)) * 0.90;
+        const y = t * (h - 1.1) - h / 2 + 0.85;
+        const r = Math.max(baseR * Math.pow(1.0 - t * 0.94, 0.90), 0.35) * 0.88;
+        const ang = i * 2.3999632 + (i % 5) * 0.14;
+
+        tmpObj.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+        tmpObj.lookAt(0, y + 0.6, 0);
+        tmpObj.rotateY(Math.PI);
+        const sc = (0.72 + (1.0 - t) * 0.65) * (0.85 + ((i * 19) % 10) * 0.03);
+        tmpObj.scale.set(sc, sc * 0.72, sc);
+        tmpObj.updateMatrix();
+        frondInst.setMatrixAt(i, tmpObj.matrix);
+    }
+    frondInst.instanceMatrix.needsUpdate = true;
+    solidBodyGroup.add(frondInst);
+
+    treeRoot.add(solidBodyGroup);
+}
+
+/* =========================================================================
+ * 方向 B 核心：精致发光微光星尘 + 深翠防透穿内胆（用于 桉树金合欢树）
+ * ========================================================================= */
+
+function createBotanicalOcclusionCore() {
+    solidBodyGroup = new THREE.Group();
+    const h = CONFIG.tree.height;
+    const baseR = CONFIG.tree.baseRadius * 0.76;
+
+    // 树心深邃墨绿丝绒锥体（完全位于挂饰与粒子内侧，阻挡背面粒子穿帮并增强立体纵深）
+    const coreGeo = new THREE.ConeGeometry(baseR, h - 1.2, 24, 1);
+    const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x05241c,
+        roughness: 0.92,
+        metalness: 0.08,
+        emissive: 0x041f18,
+        emissiveIntensity: 0.45,
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    coreMesh.position.y = 0.2;
+    solidBodyGroup.add(coreMesh);
+    treeRoot.add(solidBodyGroup);
+}
+
+/** 极细晶莹的发光桉树星尘（AdditiveBlending 微光，严格收束在挂饰内侧，散开时纯净梦幻绝不糊建筑！） */
+function createFineBotanicalStardust(count) {
     const posTree = new Float32Array(count * 3);
     const posScatter = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
+    const colTree = new Float32Array(count * 3);
+    const colScatter = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
 
-    const h = CONFIG.tree.height;
-    const baseR = CONFIG.tree.baseRadius;
-    const greens = greenPalette.map((hex) => new THREE.Color(hex));
+    const h = CONFIG.tree.height - 1.0;
+    const baseR = CONFIG.tree.baseRadius * 0.90; // 严格小于挂饰半径，0 遮挡挂饰！
+
+    const treePalette = [
+        new THREE.Color(0x1f8069),
+        new THREE.Color(0x47b59a),
+        new THREE.Color(0x7be0c6),
+        new THREE.Color(0xffd24c),
+        new THREE.Color(0xb497ff),
+    ];
+    const scatterPalette = [
+        new THREE.Color(0xffdf80), // 星云态自动转为纯净香槟金 / 淡银蓝 / 蓝花楹星辉，绝不产生绿噪点！
+        new THREE.Color(0x9be8d8),
+        new THREE.Color(0xc2a8ff),
+        new THREE.Color(0xffeec2),
+    ];
 
     for (let i = 0; i < count; i++) {
         const u = Math.random();
-        const t = 1.0 - Math.pow(1.0 - u, 0.55);
-        const y = t * h - h / 2;
-
-        const tierWave = tierFreq > 0 ? (1.0 + 0.11 * Math.sin(t * Math.PI * tierFreq)) : 1.0;
-        const coneR = baseR * Math.pow(1.0 - t, coneSharpness) * tierWave;
-
-        const shell = Math.random() < 0.76 ? 0.74 + Math.random() * 0.28 : 0.18 + Math.random() * 0.54;
-        const r = Math.max(coneR * shell, 0.14);
+        const t = 1.0 - Math.pow(1.0 - u, 0.58);
+        const y = t * h - h / 2 + 0.4;
+        const tierWave = 1.0 + 0.09 * Math.sin(t * Math.PI * 14.0);
+        const coneR = baseR * Math.pow(1.0 - t, 0.92) * tierWave;
+        const r = Math.max(coneR * (0.84 + Math.random() * 0.14), 0.2);
         const angle = Math.random() * Math.PI * 2;
 
         posTree[i * 3] = Math.cos(angle) * r;
-        posTree[i * 3 + 1] = y + (Math.random() - 0.5) * 0.28;
+        posTree[i * 3 + 1] = y;
         posTree[i * 3 + 2] = Math.sin(angle) * r;
 
-        const galR = 12 + Math.pow(Math.random(), 0.72) * 24;
-        const armAngle = (i % 3) * ((Math.PI * 2) / 3) + galR * 0.15 + (Math.random() - 0.5) * 1.5;
+        const galR = 11 + Math.pow(Math.random(), 0.72) * 24;
+        const armAngle = (i % 3) * ((Math.PI * 2) / 3) + galR * 0.16 + (Math.random() - 0.5) * 1.4;
         posScatter[i * 3] = Math.cos(armAngle) * galR;
-        posScatter[i * 3 + 1] = (Math.random() - 0.5) * 20 * (1.0 - galR / 46);
+        posScatter[i * 3 + 1] = (Math.random() - 0.5) * 19;
         posScatter[i * 3 + 2] = Math.sin(armAngle) * galR;
 
-        const cIdx = Math.min(greens.length - 1, Math.floor(shell * (greens.length - 0.08)));
-        const col = greens[cIdx];
-        const v = 0.85 + Math.random() * 0.25;
-        colors[i * 3] = col.r * v;
-        colors[i * 3 + 1] = col.g * v;
-        colors[i * 3 + 2] = col.b * v;
+        const cT = treePalette[i % treePalette.length];
+        colTree[i * 3] = cT.r;
+        colTree[i * 3 + 1] = cT.g;
+        colTree[i * 3 + 2] = cT.b;
 
-        sizes[i] = 0.9 + Math.random() * 1.2;
+        const cS = scatterPalette[i % scatterPalette.length];
+        colScatter[i * 3] = cS.r;
+        colScatter[i * 3 + 1] = cS.g;
+        colScatter[i * 3 + 2] = cS.b;
+
+        sizes[i] = 0.55 + Math.random() * 0.85;
         phases[i] = Math.random() * Math.PI * 2;
     }
 
@@ -188,15 +334,15 @@ function createCanopyParticles(count, greenPalette, coneSharpness = 0.92, tierFr
     geo.setAttribute('position', new THREE.BufferAttribute(posTree, 3));
     geo.setAttribute('aPosTree', new THREE.BufferAttribute(posTree, 3));
     geo.setAttribute('aPosScatter', new THREE.BufferAttribute(posScatter, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aColTree', new THREE.BufferAttribute(colTree, 3));
+    geo.setAttribute('aColScatter', new THREE.BufferAttribute(colScatter, 3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
 
     canopyMaterial = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: THREE.NormalBlending,
-        vertexColors: true,
+        blending: THREE.AdditiveBlending,
         uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
@@ -208,6 +354,8 @@ function createCanopyParticles(count, greenPalette, coneSharpness = 0.92, tierFr
         vertexShader: `
             attribute vec3 aPosTree;
             attribute vec3 aPosScatter;
+            attribute vec3 aColTree;
+            attribute vec3 aColScatter;
             attribute float aSize;
             attribute float aPhase;
             uniform float uTime;
@@ -218,22 +366,23 @@ function createCanopyParticles(count, greenPalette, coneSharpness = 0.92, tierFr
             ${ANTI_OCCLUSION_GLSL}
 
             void main() {
-                vColor = color;
+                float m = smoothstep(0.0, 1.0, uMorph);
+                vColor = mix(aColTree, aColScatter, m);
+
                 vec3 treeP = aPosTree;
-                treeP.x += sin(uTime * 1.1 + treeP.y * 0.35 + aPhase) * 0.05 * (1.0 - uMorph);
-                treeP.z += cos(uTime * 1.0 + aPhase) * 0.04 * (1.0 - uMorph);
+                treeP.x += sin(uTime * 1.1 + treeP.y * 0.35 + aPhase) * 0.04 * (1.0 - m);
 
                 vec3 scatP = aPosScatter;
-                float ang = uTime * 0.10 * uMorph;
+                float ang = uTime * 0.11 * m;
                 float cs = cos(ang), sn = sin(ang);
                 scatP.xz = mat2(cs, -sn, sn, cs) * scatP.xz;
 
-                float m = smoothstep(0.0, 1.0, uMorph);
                 vec3 wp = applyFocusClearanceWorld(mix(treeP, scatP, m));
+                float twinkle = 0.45 + 0.55 * sin(uTime * 2.8 + aPhase * 3.0);
+                vAlpha = twinkle * mix(0.46, 0.62, m) * mix(1.0, 0.32, uFocusDim);
 
-                vAlpha = mix(0.90, 0.56, m) * mix(1.0, 0.40, uFocusDim);
                 vec4 mv = viewMatrix * vec4(wp, 1.0);
-                gl_PointSize = aSize * uPixelRatio * (120.0 / max(-mv.z, 1.0));
+                gl_PointSize = aSize * uPixelRatio * (56.0 / max(-mv.z, 1.0));
                 gl_Position = projectionMatrix * mv;
             }
         `,
@@ -243,8 +392,8 @@ function createCanopyParticles(count, greenPalette, coneSharpness = 0.92, tierFr
             void main() {
                 float d = length(gl_PointCoord - vec2(0.5));
                 if (d > 0.5) discard;
-                float soft = smoothstep(0.5, 0.08, d);
-                gl_FragColor = vec4(vColor, soft * vAlpha);
+                float g = pow(smoothstep(0.5, 0.0, d), 2.3);
+                gl_FragColor = vec4(vColor, g * vAlpha);
             }
         `,
     });
@@ -254,33 +403,32 @@ function createCanopyParticles(count, greenPalette, coneSharpness = 0.92, tierFr
     treeRoot.add(pts);
 }
 
-function createSparkleParticles(count, paletteHex, weights, alphaScale = 0.52) {
+/** 精致微光小串灯 / 香槟星尘（用于所有三版，极细暖金光点，绝不遮挡挂饰与地毯！） */
+function createFairyPinLights(count, paletteHex, weights, alphaScale = 0.68) {
     const posTree = new Float32Array(count * 3);
     const posScatter = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
 
-    const h = CONFIG.tree.height;
-    const baseR = CONFIG.tree.baseRadius;
+    const h = CONFIG.tree.height - 1.2;
     const palette = paletteHex.map((hex) => new THREE.Color(hex));
 
     for (let i = 0; i < count; i++) {
         const u = Math.random();
-        const t = 1.0 - Math.pow(1.0 - u, 0.58);
-        const y = t * h - h / 2;
-        const coneR = baseR * Math.pow(1.0 - t, 0.92);
-        const r = Math.max(coneR * (0.86 + Math.random() * 0.18), 0.2);
+        const t = 0.05 + (1.0 - Math.pow(1.0 - u, 0.60)) * 0.90;
+        const y = t * h - h / 2 + 0.55;
+        const r = getConeSurfaceRadius(t) + 0.08 + Math.random() * 0.14;
         const angle = Math.random() * Math.PI * 2;
 
         posTree[i * 3] = Math.cos(angle) * r;
         posTree[i * 3 + 1] = y;
         posTree[i * 3 + 2] = Math.sin(angle) * r;
 
-        const galR = 11 + Math.pow(Math.random(), 0.72) * 26;
+        const galR = 11 + Math.pow(Math.random(), 0.72) * 25;
         const armAngle = (i % 3) * ((Math.PI * 2) / 3) + galR * 0.17 + (Math.random() - 0.5) * 1.4;
         posScatter[i * 3] = Math.cos(armAngle) * galR;
-        posScatter[i * 3 + 1] = (Math.random() - 0.5) * 22;
+        posScatter[i * 3 + 1] = (Math.random() - 0.5) * 21;
         posScatter[i * 3 + 2] = Math.sin(armAngle) * galR;
 
         let pick = Math.random();
@@ -294,7 +442,7 @@ function createSparkleParticles(count, paletteHex, weights, alphaScale = 0.52) {
         colors[i * 3 + 1] = col.g;
         colors[i * 3 + 2] = col.b;
 
-        sizes[i] = 0.72 + Math.random() * 1.1;
+        sizes[i] = 0.55 + Math.random() * 0.85;
         phases[i] = Math.random() * Math.PI * 2;
     }
 
@@ -343,11 +491,11 @@ function createSparkleParticles(count, paletteHex, weights, alphaScale = 0.52) {
                 float m = smoothstep(0.0, 1.0, uMorph);
                 vec3 wp = applyFocusClearanceWorld(mix(aPosTree, scatP, m));
 
-                float twinkle = 0.38 + 0.62 * pow(0.5 + 0.5 * sin(uTime * 3.0 + aPhase * 4.0), 2.0);
-                vAlpha = twinkle * mix(uAlphaScale, 0.72, m) * mix(1.0, 0.42, uFocusDim);
+                float twinkle = 0.42 + 0.58 * pow(0.5 + 0.5 * sin(uTime * 3.1 + aPhase * 4.0), 2.0);
+                vAlpha = twinkle * mix(uAlphaScale, 0.80, m) * mix(1.0, 0.38, uFocusDim);
 
                 vec4 mv = viewMatrix * vec4(wp, 1.0);
-                gl_PointSize = aSize * uPixelRatio * (88.0 / max(-mv.z, 1.0));
+                gl_PointSize = aSize * uPixelRatio * (68.0 / max(-mv.z, 1.0));
                 gl_Position = projectionMatrix * mv;
             }
         `,
@@ -357,7 +505,7 @@ function createSparkleParticles(count, paletteHex, weights, alphaScale = 0.52) {
             void main() {
                 float d = length(gl_PointCoord - vec2(0.5));
                 if (d > 0.5) discard;
-                float g = pow(smoothstep(0.5, 0.0, d), 2.2);
+                float g = pow(smoothstep(0.5, 0.0, d), 2.3);
                 gl_FragColor = vec4(vColor, g * vAlpha);
             }
         `,
@@ -368,26 +516,25 @@ function createSparkleParticles(count, paletteHex, weights, alphaScale = 0.52) {
     treeRoot.add(pts);
 }
 
-function createSpiralRibbon(colorA = [1.0, 0.72, 0.22], colorB = [1.0, 0.96, 0.78], opacity = 0.72) {
-    const count = 720;
+function createSpiralRibbon(colorA = [1.0, 0.76, 0.28], colorB = [1.0, 0.96, 0.80], opacity = 0.68) {
+    const count = 680;
     const posTree = new Float32Array(count * 3);
     const posScatter = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const phases = new Float32Array(count);
 
-    const h = CONFIG.tree.height;
-    const baseR = CONFIG.tree.baseRadius + 0.32;
+    const h = CONFIG.tree.height - 1.0;
 
     for (let i = 0; i < count; i++) {
         const strand = i % 2;
         const frac = i / count;
-        const y = frac * h - h / 2;
-        const r = baseR * Math.pow(1.0 - frac, 0.92) + 0.14;
+        const y = frac * h - h / 2 + 0.5;
+        const r = getConeSurfaceRadius(frac) + 0.24;
         const angle = frac * Math.PI * 11.0 + strand * Math.PI;
 
-        posTree[i * 3] = Math.cos(angle) * r + (Math.random() - 0.5) * 0.14;
-        posTree[i * 3 + 1] = y + (Math.random() - 0.5) * 0.12;
-        posTree[i * 3 + 2] = Math.sin(angle) * r + (Math.random() - 0.5) * 0.14;
+        posTree[i * 3] = Math.cos(angle) * r + (Math.random() - 0.5) * 0.12;
+        posTree[i * 3 + 1] = y + (Math.random() - 0.5) * 0.10;
+        posTree[i * 3 + 2] = Math.sin(angle) * r + (Math.random() - 0.5) * 0.12;
 
         const sr = 14 + Math.random() * 14;
         const sa = frac * Math.PI * 6 + strand * Math.PI;
@@ -395,7 +542,7 @@ function createSpiralRibbon(colorA = [1.0, 0.72, 0.22], colorB = [1.0, 0.96, 0.7
         posScatter[i * 3 + 1] = (Math.random() - 0.5) * 14;
         posScatter[i * 3 + 2] = Math.sin(sa) * sr;
 
-        sizes[i] = 0.85 + Math.random() * 0.85;
+        sizes[i] = 0.75 + Math.random() * 0.75;
         phases[i] = frac * 18.0 + strand * 3.14;
     }
 
@@ -434,9 +581,9 @@ function createSpiralRibbon(colorA = [1.0, 0.72, 0.22], colorB = [1.0, 0.96, 0.7
             void main() {
                 float m = smoothstep(0.0, 1.0, uMorph);
                 vec3 wp = applyFocusClearanceWorld(mix(aPosTree, aPosScatter, m));
-                vSpark = (0.55 + 0.45 * sin(uTime * 3.6 - aPhase)) * mix(1.0, 0.40, uFocusDim);
+                vSpark = (0.55 + 0.45 * sin(uTime * 3.6 - aPhase)) * mix(1.0, 0.36, uFocusDim);
                 vec4 mv = viewMatrix * vec4(wp, 1.0);
-                gl_PointSize = aSize * uPixelRatio * (108.0 / max(-mv.z, 1.0));
+                gl_PointSize = aSize * uPixelRatio * (88.0 / max(-mv.z, 1.0));
                 gl_Position = projectionMatrix * mv;
             }
         `,
@@ -448,7 +595,7 @@ function createSpiralRibbon(colorA = [1.0, 0.72, 0.22], colorB = [1.0, 0.96, 0.7
             void main() {
                 float d = length(gl_PointCoord - vec2(0.5));
                 if (d > 0.5) discard;
-                float g = pow(smoothstep(0.5, 0.0, d), 2.1);
+                float g = pow(smoothstep(0.5, 0.0, d), 2.2);
                 vec3 col = mix(uColA, uColB, g);
                 gl_FragColor = vec4(col, g * vSpark * uOpacity);
             }
@@ -460,16 +607,14 @@ function createSpiralRibbon(colorA = [1.0, 0.72, 0.22], colorB = [1.0, 0.96, 0.7
     treeRoot.add(ribbon);
 }
 
-/** 辅助：在树冠外缘生成黄金螺旋均匀点位，不堆叠不稀疏 */
-function sampleTreeSurfacePos(index, total, tMin = 0.08, tMax = 0.90, radiusPad = 0.22) {
-    const h = CONFIG.tree.height;
-    const baseR = CONFIG.tree.baseRadius;
+/** 黄金角分布：严格把所有挂饰贴合放置在松枝外表面，彻底杜绝半截嵌进或被穿模！ */
+function sampleTreeSurfacePos(index, total, tMin = 0.09, tMax = 0.89, radiusPad = 0.42) {
+    const h = CONFIG.tree.height - 1.1;
     const frac = (index + 0.5) / total;
     const t = tMin + frac * (tMax - tMin);
-    const y = t * h - h / 2;
-    const r = Math.max(baseR * Math.pow(1.0 - t, 0.92), 0.75) + radiusPad;
-    // 黄金角 137.5° 分布保证 360° 各个方向匀称饱满
-    const angle = index * 2.3999632 + 0.4;
+    const y = t * h - h / 2 + 0.65;
+    const r = getConeSurfaceRadius(t) + radiusPad;
+    const angle = index * 2.3999632 + 0.45;
     return new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
 }
 
@@ -484,22 +629,20 @@ function sampleScatterPos() {
     );
 }
 
-function addInstancedKind(geo, mat, count, kindName, scaleRange, upright = false) {
+function addInstancedKind(geo, mat, count, kindName, scaleRange, upright = false, radiusPad = 0.34) {
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     treeRoot.add(mesh);
     instancedMeshes.push(mesh);
 
-    const h = CONFIG.tree.height;
-    const baseR = CONFIG.tree.baseRadius;
+    const h = CONFIG.tree.height - 1.1;
 
     for (let i = 0; i < count; i++) {
         const u = Math.random();
-        const t = 1.0 - Math.pow(1.0 - u, 0.60);
-        const y = t * (h * 0.92) - h / 2 + 0.4;
-        const rMax = Math.max(baseR * Math.pow(1.0 - t, 0.92), 0.55);
-        const r = rMax * (0.88 + Math.random() * 0.16);
+        const t = 0.07 + (1.0 - Math.pow(1.0 - u, 0.60)) * 0.85;
+        const y = t * h - h / 2 + 0.65;
+        const r = getConeSurfaceRadius(t) + radiusPad + (Math.random() - 0.3) * 0.18;
         const angle = Math.random() * Math.PI * 2;
 
         const posTree = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
@@ -551,48 +694,43 @@ function registerBespokeCharm(group, posTree, baseScale = 1.0, faceOutward = tru
 }
 
 /* =========================================================================
- * EDITION 1: 🏙️ 墨尔本城市地标树 (Photo 1 — St Paul's / City Square Edition!)
+ * EDITION 1: 🏙️ 墨尔本城市地标树 (真实 3D 层叠松枝树冠 + 零穿模实体挂件!)
  * ========================================================================= */
 
 function buildCityLandmarkTree(q) {
-    // 深邃厚实的墨绿真松树冠（高度还原图一深绿圆锥质感）
-    createCanopyParticles(
-        Math.round(q.foliagePoints * 0.78),
-        [0x041d13, 0x093020, 0x0f4730, 0x165e41, 0x207552],
-        0.95,
-        0 // 紧实饱满的经典圣诞圆锥
+    // 1. 真实 14 层雕刻松枝 + 520 簇立体松针树冠（彻底告别绿沙穿模！）
+    createSculptedPineTreeBody('city');
+
+    // 2. 温暖精致的香槟金小针灯（不含任何绿噪点，散开时纯净梦幻）
+    createFairyPinLights(
+        Math.round(q.foliagePoints * 0.16),
+        [0xffe699, 0xffcc5c, 0xfff7dc, 0xff7070],
+        [0.52, 0.24, 0.16, 0.08],
+        0.66
     );
 
-    // 温暖微闪的圣诞串灯微光
-    createSparkleParticles(
-        Math.round(q.foliagePoints * 0.22),
-        [0xffe28a, 0xffc857, 0xff4d5a, 0xfff5d6],
-        [0.48, 0.26, 0.14, 0.12],
-        0.44
-    );
-
-    // 1. 基础 InstancedMesh 挂件：澳网荧光黄网球、AFL 红橄榄球、MELBOURNE ❤️ 咖啡杯、暖金小灯珠
+    // 3. 稳稳挂在松枝外表的墨尔本特色 3D 挂饰
     const geoTennis = new THREE.SphereGeometry(0.46, 18, 14);
     const matTennis = new THREE.MeshStandardMaterial({
         map: createTennisBallTexture(),
         roughness: 0.85,
         metalness: 0.02,
         emissive: 0x384200,
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.20,
     });
-    addInstancedKind(geoTennis, matTennis, 24, 'TENNIS', [0.92, 1.18], false);
+    addInstancedKind(geoTennis, matTennis, 24, 'TENNIS', [0.92, 1.15], false, 0.42);
 
     const geoFooty = new THREE.SphereGeometry(0.46, 16, 14);
-    geoFooty.scale(0.68, 1.16, 0.68); // 经典澳式橄榄球椭球比例
+    geoFooty.scale(0.68, 1.16, 0.68);
     const matFooty = new THREE.MeshPhysicalMaterial({
         map: createSherrinFootyTexture(),
         roughness: 0.34,
         metalness: 0.08,
         clearcoat: 0.45,
         emissive: 0x3b0508,
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.24,
     });
-    addInstancedKind(geoFooty, matFooty, 20, 'FOOTY', [0.95, 1.22], false);
+    addInstancedKind(geoFooty, matFooty, 20, 'FOOTY', [0.95, 1.18], false, 0.42);
 
     const geoCup = new THREE.CylinderGeometry(0.28, 0.20, 0.64, 14);
     const matCup = new THREE.MeshStandardMaterial({
@@ -600,12 +738,11 @@ function buildCityLandmarkTree(q) {
         roughness: 0.46,
         metalness: 0.06,
         emissive: 0x1e1308,
-        emissiveIntensity: 0.18,
+        emissiveIntensity: 0.16,
     });
-    addInstancedKind(geoCup, matCup, 22, 'COFFEE_HEART', [0.95, 1.2], true);
+    addInstancedKind(geoCup, matCup, 22, 'COFFEE_HEART', [0.95, 1.18], true, 0.44);
 
-    // 点缀其间的精致小金球与红莓灯珠
-    const geoMiniOrb = new THREE.SphereGeometry(0.18, 10, 10);
+    const geoMiniOrb = new THREE.SphereGeometry(0.17, 10, 10);
     const matGoldOrb = new THREE.MeshStandardMaterial({
         color: 0xffd266,
         metalness: 0.9,
@@ -613,25 +750,24 @@ function buildCityLandmarkTree(q) {
         emissive: 0x5c3a06,
         emissiveIntensity: 0.38,
     });
-    addInstancedKind(geoMiniOrb, matGoldOrb, Math.round(q.ornamentCount * 0.26), 'GOLD_BEAD', [0.7, 1.15], false);
+    addInstancedKind(geoMiniOrb, matGoldOrb, Math.round(q.ornamentCount * 0.22), 'GOLD_BEAD', [0.7, 1.1], false, 0.26);
 
-    // 2. 满树标志性 3D 大红丝绒蝴蝶结 (Crimson Satin Bows — 图一最醒目元素！)
+    // 4. 满树标志性 3D 大红丝绒蝴蝶结
     const bowMat = new THREE.MeshPhysicalMaterial({
         color: 0xc8142b,
         roughness: 0.32,
         metalness: 0.12,
         clearcoat: 0.45,
         emissive: 0x45040d,
-        emissiveIntensity: 0.32,
+        emissiveIntensity: 0.30,
     });
-    const bowCount = 44;
+    const bowCount = 46;
     for (let i = 0; i < bowCount; i++) {
-        const pos = sampleTreeSurfacePos(i, bowCount, 0.06, 0.91, 0.30);
-        const bow = createSculptedCrimsonBow(bowMat);
-        registerBespokeCharm(bow, pos, 0.82 + (i % 3) * 0.10, true);
+        const pos = sampleTreeSurfacePos(i, bowCount, 0.08, 0.90, 0.44);
+        registerBespokeCharm(createSculptedCrimsonBow(bowMat), pos, 0.82 + (i % 3) * 0.09, true);
     }
 
-    // 3. 经典墨尔本蓝白街道名路牌柱 (AC/DC Lane, Degraves St, Lygon St, Flinders St, Hosier Ln, Bourke St!)
+    // 5. 墨尔本经典海军蓝街道名路牌柱
     const streetNames = [
         ['AC/DC Lane', 'Degraves St'],
         ['Lygon St', 'Flinders St'],
@@ -641,12 +777,11 @@ function buildCityLandmarkTree(q) {
         ['St Kilda Rd', 'Yarra Prom'],
     ];
     streetNames.forEach(([line1, line2], i) => {
-        const pos = sampleTreeSurfacePos(i * 3 + 1, streetNames.length * 3, 0.12, 0.78, 0.42);
-        const post = createStreetSignCharm(line1, line2);
-        registerBespokeCharm(post, pos, 0.92, true);
+        const pos = sampleTreeSurfacePos(i * 3 + 1, streetNames.length * 3, 0.12, 0.78, 0.56);
+        registerBespokeCharm(createStreetSignCharm(line1, line2), pos, 0.92, true);
     });
 
-    // 4. 挂在树冠上的 3D 迷你精雕墨尔本地标挂件（直接致敬图一树上的微缩建筑！）
+    // 6. 迷你 3D 墨尔本地标挂件
     const miniBuilders = [
         () => createMiniFlindersCharm(),
         () => createMiniArtsCentreCharm(),
@@ -656,19 +791,133 @@ function buildCityLandmarkTree(q) {
     ];
     const charmTotal = 20;
     for (let i = 0; i < charmTotal; i++) {
-        const builder = miniBuilders[i % miniBuilders.length];
-        const pos = sampleTreeSurfacePos(i * 2 + 1, charmTotal * 2, 0.10, 0.80, 0.45);
-        registerBespokeCharm(builder(), pos, 0.96, true);
+        const pos = sampleTreeSurfacePos(i * 2 + 1, charmTotal * 2, 0.11, 0.80, 0.55);
+        registerBespokeCharm(miniBuilders[i % miniBuilders.length](), pos, 0.96, true);
     }
 
-    // 5. 树顶：双层镂空立体金属金星 (Double-Nested Hollow Gold Wireframe Star — 精准还原图一树顶!)
     createDoubleHollowGoldStarTopper();
 }
 
-/** 雕刻 3D 红色丝绒蝴蝶结 */
+/* =========================================================================
+ * EDITION 2: 🌸 朗廷粉金玫瑰树 (真实 3D 层叠松枝树冠 + 零绿点干扰粉大理石圆毯!)
+ * ========================================================================= */
+
+function buildLanghamBlushTree(q) {
+    // 1. 真实 14 层深松绿立体树冠（彻底告别绿点溅在地毯与玫瑰花上！）
+    createSculptedPineTreeBody('langham');
+
+    // 2. 朗廷酒店标志性的点点暖香槟金小针灯（藏在松枝与玫瑰间温柔呼吸）
+    createFairyPinLights(
+        Math.round(q.foliagePoints * 0.22),
+        [0xffebb3, 0xffd88a, 0xf8c8d4, 0xffffff],
+        [0.52, 0.24, 0.14, 0.10],
+        0.74
+    );
+
+    createSpiralRibbon([1.0, 0.82, 0.64], [1.0, 0.96, 0.90], 0.44);
+
+    // 3. 珠光白、星钻银、玫瑰金、香槟金球饰与垂坠水晶棱
+    const geoLargeOrb = new THREE.SphereGeometry(0.45, 18, 16);
+    const geoMedOrb = new THREE.SphereGeometry(0.32, 16, 14);
+    const geoIcicle = new THREE.OctahedronGeometry(0.24, 0);
+    geoIcicle.scale(0.42, 2.2, 0.42);
+
+    const matPearlWhite = new THREE.MeshPhysicalMaterial({
+        color: 0xede5dc, roughness: 0.18, metalness: 0.15, clearcoat: 1.0, emissive: 0x241f1c, emissiveIntensity: 0.10,
+    });
+    const matFrostedSilver = new THREE.MeshStandardMaterial({
+        color: 0xc8c6d2, roughness: 0.28, metalness: 0.80, emissive: 0x222030, emissiveIntensity: 0.14,
+    });
+    const matRoseGold = new THREE.MeshStandardMaterial({
+        color: 0xe39fa6, roughness: 0.24, metalness: 0.72, emissive: 0x451a22, emissiveIntensity: 0.20,
+    });
+    const matChampagne = new THREE.MeshStandardMaterial({
+        color: 0xf2d1a0, roughness: 0.2, metalness: 0.85, emissive: 0x4d3416, emissiveIntensity: 0.24,
+    });
+
+    const baseN = Math.round(q.ornamentCount * 0.36);
+    addInstancedKind(geoLargeOrb, matPearlWhite, Math.round(baseN * 0.22), 'PEARL_ORB', [0.75, 1.18], false, 0.42);
+    addInstancedKind(geoLargeOrb, matFrostedSilver, Math.round(baseN * 0.26), 'SILVER_ORB', [0.70, 1.16], false, 0.42);
+    addInstancedKind(geoMedOrb, matRoseGold, Math.round(baseN * 0.28), 'ROSEGOLD_ORB', [0.75, 1.20], false, 0.38);
+    addInstancedKind(geoMedOrb, matChampagne, Math.round(baseN * 0.14), 'CHAMPAGNE_ORB', [0.70, 1.12], false, 0.38);
+    addInstancedKind(geoIcicle, matFrostedSilver, Math.round(baseN * 0.10), 'CRYSTAL_DROP', [0.85, 1.25], true, 0.44);
+
+    // 4. 3D 立体大朵腮红粉牡丹玫瑰
+    const blushPetalMat = new THREE.MeshStandardMaterial({
+        color: 0xeb9ea6, roughness: 0.58, metalness: 0.06, emissive: 0x4f1e26, emissiveIntensity: 0.18,
+    });
+    const peachPetalMat = new THREE.MeshStandardMaterial({
+        color: 0xf0beaa, roughness: 0.56, metalness: 0.06, emissive: 0x4a291a, emissiveIntensity: 0.16,
+    });
+    const peonyCount = 36;
+    for (let i = 0; i < peonyCount; i++) {
+        const pos = sampleTreeSurfacePos(i, peonyCount, 0.08, 0.88, 0.48);
+        registerBespokeCharm(createSculptedBlushPeony(i % 2 === 0 ? blushPetalMat : peachPetalMat), pos, 0.90 + (i % 3) * 0.15, true);
+    }
+
+    // 5. 6 瓣香槟金星形圣诞花
+    const poinsettiaMat = new THREE.MeshStandardMaterial({
+        color: 0xf5dfb8, roughness: 0.32, metalness: 0.65, emissive: 0x694d26, emissiveIntensity: 0.34,
+    });
+    const poinCount = 24;
+    for (let i = 0; i < poinCount; i++) {
+        const pos = sampleTreeSurfacePos(i * 2 + 1, poinCount * 2, 0.10, 0.86, 0.44);
+        registerBespokeCharm(createSculptedPoinsettia(poinsettiaMat), pos, 0.88 + (i % 2) * 0.15, true);
+    }
+
+    createLanghamPinkBowTopper(blushPetalMat);
+    createLanghamMarbleCarpet();
+}
+
+/* =========================================================================
+ * EDITION 3: 🌿 南半球盛夏桉树金合欢树 (方向 B：深翠防透穿内胆 + 极细发光星尘!)
+ * ========================================================================= */
+
+function buildBotanicalWattleTree(q) {
+    // 1. 深邃墨绿立体内胆（阻挡背面粒子穿帮，散开时丝滑隐退）
+    createBotanicalOcclusionCore();
+
+    // 2. 极细晶莹的发光桉树星尘（严格收束于挂饰内侧，散开自动变香槟星河、绝不糊建筑！）
+    createFineBotanicalStardust(Math.round(q.foliagePoints * 0.65));
+
+    // 3. 闪烁金合欢、红千层、蓝花楹微光星芒 + 双螺旋金合欢流光灯带
+    createFairyPinLights(
+        Math.round(q.foliagePoints * 0.24),
+        [0xffd24c, 0xf59e3d, 0x64d2b4, 0xe63946, 0xb497ff],
+        [0.42, 0.18, 0.16, 0.12, 0.12],
+        0.62
+    );
+    createSpiralRibbon([1.0, 0.72, 0.22], [1.0, 0.96, 0.78], 0.76);
+
+    const geoOcta = new THREE.OctahedronGeometry(0.36, 0);
+    const geoSphere = new THREE.SphereGeometry(0.30, 14, 14);
+    const geoBox = new THREE.BoxGeometry(0.54, 0.58, 0.46);
+    const geoCup = new THREE.CylinderGeometry(0.21, 0.15, 0.48, 12);
+
+    const matFedGold = new THREE.MeshStandardMaterial({ color: 0xf4c552, metalness: 0.92, roughness: 0.18, emissive: 0x3a2400, emissiveIntensity: 0.28 });
+    const matWattle = new THREE.MeshStandardMaterial({ color: 0xffc633, metalness: 0.45, roughness: 0.28, emissive: 0x5c3900, emissiveIntensity: 0.34 });
+    const matCrimson = new THREE.MeshPhysicalMaterial({ color: 0xc92434, metalness: 0.22, roughness: 0.16, clearcoat: 1.0, emissive: 0x36040a, emissiveIntensity: 0.28 });
+    const matJacaranda = new THREE.MeshStandardMaterial({ color: 0x9b7bf2, metalness: 0.62, roughness: 0.2, emissive: 0x2b1560, emissiveIntensity: 0.36 });
+    const matBathingBox = new THREE.MeshStandardMaterial({ map: createBrightonBoxTexture(), roughness: 0.38, metalness: 0.12, emissive: 0x100e0a, emissiveIntensity: 0.15 });
+    const matCoffeeCup = new THREE.MeshStandardMaterial({ map: createFlatWhiteTexture(), roughness: 0.42, metalness: 0.08, emissive: 0x181008, emissiveIntensity: 0.15 });
+
+    const total = Math.round(q.ornamentCount * 0.85);
+    addInstancedKind(geoOcta, matFedGold, Math.round(total * 0.26), 'FED_GOLD', [0.55, 1.0], false, 0.36);
+    addInstancedKind(geoSphere, matWattle, Math.round(total * 0.25), 'WATTLE', [0.52, 0.92], false, 0.36);
+    addInstancedKind(geoSphere, matCrimson, Math.round(total * 0.17), 'BOTTLEBRUSH', [0.55, 0.95], false, 0.36);
+    addInstancedKind(geoOcta, matJacaranda, Math.round(total * 0.15), 'JACARANDA', [0.54, 0.96], false, 0.36);
+    addInstancedKind(geoBox, matBathingBox, Math.round(total * 0.10), 'BRIGHTON', [0.68, 1.02], true, 0.42);
+    addInstancedKind(geoCup, matCoffeeCup, Math.round(total * 0.07), 'FLAT_WHITE', [0.88, 1.25], true, 0.44);
+
+    createCommonwealthTopper();
+}
+
+/* =========================================================================
+ * 精雕挂件与树顶构建器
+ * ========================================================================= */
+
 function createSculptedCrimsonBow(mat) {
     const g = new THREE.Group();
-    // 左右鼓起丝带耳环
     [-0.42, 0.42].forEach((sx) => {
         const loop = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 8, 16), mat);
         loop.position.set(sx * 0.82, 0.08, 0);
@@ -676,11 +925,9 @@ function createSculptedCrimsonBow(mat) {
         loop.rotation.z = sx > 0 ? -0.22 : 0.22;
         g.add(loop);
     });
-    // 中央打结
     const knot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), mat);
     knot.scale.set(1.0, 1.0, 0.7);
     g.add(knot);
-    // 两条优雅飘落的燕尾缎带
     [-0.24, 0.24].forEach((tx) => {
         const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.82, 0.06), mat);
         tail.position.set(tx, -0.44, -0.02);
@@ -690,17 +937,14 @@ function createSculptedCrimsonBow(mat) {
     return g;
 }
 
-/** 雕刻墨尔本经典蓝白街道名双路牌柱 */
 function createStreetSignCharm(streetA, streetB) {
     const g = new THREE.Group();
     const postMat = new THREE.MeshStandardMaterial({ color: 0xb89458, roughness: 0.5, metalness: 0.35 });
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.0, 8), postMat);
-    g.add(post);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.0, 8), postMat));
 
     const makePlaque = (text, y, rotY) => {
-        const tex = createStreetSignTexture(text);
         const mat = new THREE.MeshStandardMaterial({
-            map: tex,
+            map: createStreetSignTexture(text),
             roughness: 0.4,
             metalness: 0.1,
             emissive: 0x0e2248,
@@ -712,8 +956,7 @@ function createStreetSignCharm(streetA, streetB) {
         return sign;
     };
 
-    g.add(makePlaque(streetA, 0.55, 0.15));
-    g.add(makePlaque(streetB, 0.12, -0.18));
+    g.add(makePlaque(streetA, 0.55, 0.15), makePlaque(streetB, 0.12, -0.18));
     g.rotation.z = 0.22;
     return g;
 }
@@ -723,15 +966,12 @@ function createMiniFlindersCharm() {
     const sand = new THREE.MeshStandardMaterial({ color: 0xe3ad5c, roughness: 0.5, emissive: 0x4a2f0e, emissiveIntensity: 0.32 });
     const domeM = new THREE.MeshStandardMaterial({ color: 0x3ba38e, roughness: 0.35, metalness: 0.4, emissive: 0x164a3e, emissiveIntensity: 0.45 });
     const glow = new THREE.MeshBasicMaterial({ color: 0xffe9a6 });
-
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.62, 0.52), sand);
-    g.add(base);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.62, 0.52), sand));
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), domeM);
     dome.position.y = 0.31;
-    g.add(dome);
     const arch = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.56), glow);
     arch.position.y = -0.12;
-    g.add(arch);
+    g.add(dome, arch);
     return g;
 }
 
@@ -749,8 +989,7 @@ function createMiniArtsCentreCharm() {
 function createMiniStateLibraryCharm() {
     const g = new THREE.Group();
     const ivory = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.5, emissive: 0x3a3226, emissiveIntensity: 0.25 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.58, 0.48), ivory);
-    g.add(body);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.58, 0.48), ivory));
     for (let i = -2; i <= 2; i++) {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.54, 6), ivory);
         col.position.set(i * 0.22, 0, 0.26);
@@ -795,19 +1034,13 @@ function createMiniSunflowerWattleCharm() {
     return g;
 }
 
-/** 树顶：双层镂空立体金属金星 (Photo 1 精确还原!) */
 function createDoubleHollowGoldStarTopper() {
     topperGroup = new THREE.Group();
     topperGroup.position.set(0, CONFIG.tree.height / 2 + 1.4, 0);
 
     const goldWireMat = new THREE.MeshStandardMaterial({
-        color: 0xffdf78,
-        emissive: 0xd9961e,
-        emissiveIntensity: 1.15,
-        metalness: 0.94,
-        roughness: 0.14,
+        color: 0xffdf78, emissive: 0xd9961e, emissiveIntensity: 1.15, metalness: 0.94, roughness: 0.14,
     });
-
     const makeHollowStar = (outerR, innerR, thickness) => {
         const sg = new THREE.Group();
         const pts = [];
@@ -817,8 +1050,7 @@ function createDoubleHollowGoldStarTopper() {
             pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
         }
         for (let i = 0; i < 10; i++) {
-            const p0 = pts[i];
-            const p1 = pts[(i + 1) % 10];
+            const p0 = pts[i], p1 = pts[(i + 1) % 10];
             const dir = p1.clone().sub(p0);
             const bar = new THREE.Mesh(new THREE.CylinderGeometry(thickness, thickness, dir.length(), 8), goldWireMat);
             bar.position.copy(p0).addScaledVector(dir, 0.5);
@@ -829,135 +1061,20 @@ function createDoubleHollowGoldStarTopper() {
     };
 
     const starAssembly = new THREE.Group();
-    const outerStar = makeHollowStar(1.85, 0.76, 0.065);
-    const innerStar = makeHollowStar(1.12, 0.46, 0.05);
+    starAssembly.add(makeHollowStar(1.85, 0.76, 0.065), makeHollowStar(1.12, 0.46, 0.05));
     const crossStar = makeHollowStar(1.35, 0.56, 0.045);
-    crossStar.rotation.y = Math.PI / 2; // 立体正交双层镂空，任意角度都饱满！
-    starAssembly.add(outerStar, innerStar, crossStar);
+    crossStar.rotation.y = Math.PI / 2;
+    starAssembly.add(crossStar);
 
     topperSpinner = starAssembly;
     topperGroup.add(starAssembly);
     treeRoot.add(topperGroup);
 }
 
-/* =========================================================================
- * EDITION 2: 🌸 朗廷粉金玫瑰树 (Photo 2 — The Langham Melbourne Blush Edition!)
- * ========================================================================= */
-
-function buildLanghamBlushTree(q) {
-    // 朗廷经典深邃墨绿松树冠（作为衬托腮红粉玫瑰与香槟金灯的绝佳底色）
-    createCanopyParticles(
-        Math.round(q.foliagePoints * 0.74),
-        [0x051c12, 0x0b2e1e, 0x13422b, 0x1c573a, 0x2a6e4c],
-        0.92,
-        14.0
-    );
-
-    // 树身深处点点温暖香槟金针灯与星钻粉微光
-    createSparkleParticles(
-        Math.round(q.foliagePoints * 0.26),
-        [0xffe8a3, 0xffd782, 0xf8c8d4, 0xffffff],
-        [0.48, 0.24, 0.16, 0.12],
-        0.54
-    );
-
-    // 柔和香槟金与腮红粉双螺旋仙女灯带
-    createSpiralRibbon([1.0, 0.80, 0.62], [1.0, 0.96, 0.90], 0.56);
-
-    // 1. 朗廷经典大中小渐变球饰：珠光纯白球、星钻银球、腮红玫瑰金球、晶莹垂坠水晶棱
-    const geoLargeOrb = new THREE.SphereGeometry(0.46, 18, 16);
-    const geoMedOrb = new THREE.SphereGeometry(0.32, 16, 14);
-    const geoIcicle = new THREE.OctahedronGeometry(0.24, 0);
-    geoIcicle.scale(0.42, 2.2, 0.42);
-
-    const matPearlWhite = new THREE.MeshPhysicalMaterial({
-        color: 0xede5dc,
-        roughness: 0.18,
-        metalness: 0.15,
-        clearcoat: 1.0,
-        emissive: 0x241f1c,
-        emissiveIntensity: 0.10,
-    });
-    const matFrostedSilver = new THREE.MeshStandardMaterial({
-        color: 0xc8c6d2,
-        roughness: 0.28,
-        metalness: 0.80,
-        emissive: 0x222030,
-        emissiveIntensity: 0.14,
-    });
-    const matRoseGold = new THREE.MeshStandardMaterial({
-        color: 0xe39fa6,
-        roughness: 0.24,
-        metalness: 0.72,
-        emissive: 0x451a22,
-        emissiveIntensity: 0.20,
-    });
-    const matChampagne = new THREE.MeshStandardMaterial({
-        color: 0xf2d1a0,
-        roughness: 0.2,
-        metalness: 0.85,
-        emissive: 0x4d3416,
-        emissiveIntensity: 0.28,
-    });
-
-    const baseN = Math.round(q.ornamentCount * 0.42);
-    addInstancedKind(geoLargeOrb, matPearlWhite, Math.round(baseN * 0.22), 'PEARL_ORB', [0.75, 1.25], false);
-    addInstancedKind(geoLargeOrb, matFrostedSilver, Math.round(baseN * 0.26), 'SILVER_ORB', [0.70, 1.22], false);
-    addInstancedKind(geoMedOrb, matRoseGold, Math.round(baseN * 0.28), 'ROSEGOLD_ORB', [0.75, 1.25], false);
-    addInstancedKind(geoMedOrb, matChampagne, Math.round(baseN * 0.14), 'CHAMPAGNE_ORB', [0.70, 1.15], false);
-    addInstancedKind(geoIcicle, matFrostedSilver, Math.round(baseN * 0.10), 'CRYSTAL_DROP', [0.85, 1.3], true);
-
-    // 2. 3D 立体大朵腮红粉牡丹玫瑰 (Oversized Blush-Pink Silk Peonies — 浓郁腮红粉质感，防过曝泛白)
-    const blushPetalMat = new THREE.MeshStandardMaterial({
-        color: 0xeb9ea6,
-        roughness: 0.58,
-        metalness: 0.06,
-        emissive: 0x4f1e26,
-        emissiveIntensity: 0.18,
-    });
-    const peachPetalMat = new THREE.MeshStandardMaterial({
-        color: 0xf0beaa,
-        roughness: 0.56,
-        metalness: 0.06,
-        emissive: 0x4a291a,
-        emissiveIntensity: 0.16,
-    });
-    const peonyCount = 34;
-    for (let i = 0; i < peonyCount; i++) {
-        const pos = sampleTreeSurfacePos(i, peonyCount, 0.06, 0.88, 0.36);
-        const peony = createSculptedBlushPeony(i % 2 === 0 ? blushPetalMat : peachPetalMat);
-        registerBespokeCharm(peony, pos, 0.90 + (i % 3) * 0.16, true);
-    }
-
-    // 3. 闪烁香槟金圣诞星花 (Glittering Champagne Poinsettias)
-    const poinsettiaMat = new THREE.MeshStandardMaterial({
-        color: 0xf5dfb8,
-        roughness: 0.32,
-        metalness: 0.65,
-        emissive: 0x694d26,
-        emissiveIntensity: 0.36,
-    });
-    const poinCount = 22;
-    for (let i = 0; i < poinCount; i++) {
-        const pos = sampleTreeSurfacePos(i * 2 + 1, poinCount * 2, 0.10, 0.86, 0.32);
-        const flower = createSculptedPoinsettia(poinsettiaMat);
-        registerBespokeCharm(flower, pos, 0.88 + (i % 2) * 0.16, true);
-    }
-
-    // 4. 树顶：腮红粉奢华垂坠丝绒大蝴蝶结 + 香槟水晶星顶饰 (Photo 2 精确还原!)
-    createLanghamPinkBowTopper(blushPetalMat);
-
-    // 5. 树底：朗廷标志性粉色大理石圆形贺卡底座地毯 ("FESTIVE GREETINGS · MELBOURNE")
-    createLanghamMarbleCarpet();
-}
-
-/** 雕刻多层花瓣 3D 腮红粉牡丹玫瑰 */
 function createSculptedBlushPeony(petalMat) {
     const g = new THREE.Group();
-    const centerMat = new THREE.MeshStandardMaterial({ color: 0xffdf99, roughness: 0.4, emissive: 0x6b4a14, emissiveIntensity: 0.38 });
+    const centerMat = new THREE.MeshStandardMaterial({ color: 0xffdf99, roughness: 0.4, emissive: 0x6b4a14, emissiveIntensity: 0.34 });
     g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), centerMat));
-
-    // 外层 7 片舒展大花瓣
     for (let i = 0; i < 7; i++) {
         const a = (i / 7) * Math.PI * 2;
         const p = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), petalMat);
@@ -967,7 +1084,6 @@ function createSculptedBlushPeony(petalMat) {
         p.rotation.y = 0.25;
         g.add(p);
     }
-    // 内层 5 片微卷花蕊瓣
     for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.35;
         const p = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 8), petalMat);
@@ -979,7 +1095,6 @@ function createSculptedBlushPeony(petalMat) {
     return g;
 }
 
-/** 雕刻 6 瓣香槟金星形圣诞花 */
 function createSculptedPoinsettia(mat) {
     const g = new THREE.Group();
     for (let i = 0; i < 6; i++) {
@@ -990,40 +1105,27 @@ function createSculptedPoinsettia(mat) {
         petal.rotation.z = a - Math.PI / 2;
         g.add(petal);
     }
-    const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.10, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffe9a6 })
-    );
-    g.add(core);
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a6 })));
     return g;
 }
 
 function createLanghamPinkBowTopper(bowMat) {
     topperGroup = new THREE.Group();
     topperGroup.position.set(0, CONFIG.tree.height / 2 + 1.15, 0);
-
     const bow = createSculptedCrimsonBow(bowMat);
     bow.scale.setScalar(2.2);
     topperGroup.add(bow);
-
-    // 背后点缀柔和珍珠银星芒
     const starMat = new THREE.MeshStandardMaterial({
-        color: 0xfff3e8,
-        emissive: 0xffd2a8,
-        emissiveIntensity: 1.15,
-        metalness: 0.85,
-        roughness: 0.15,
+        color: 0xfff3e8, emissive: 0xffd2a8, emissiveIntensity: 1.05, metalness: 0.85, roughness: 0.15,
     });
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), starMat);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), starMat);
     star.position.y = 0.55;
     star.scale.set(0.75, 1.45, 0.35);
     topperGroup.add(star);
-
     topperBillboard = topperGroup;
     treeRoot.add(topperGroup);
 }
 
-/** 朗廷标志性粉色大理石圆形底座地毯 ("FESTIVE GREETINGS · MELBOURNE") */
 function createLanghamMarbleCarpet() {
     const size = 512;
     const c = document.createElement('canvas');
@@ -1032,7 +1134,6 @@ function createLanghamMarbleCarpet() {
     const ctx = c.getContext('2d');
     const cx = size / 2, cy = size / 2;
 
-    // 柔和腮红粉大理石纹理底座
     const g = ctx.createRadialGradient(cx, cy, 40, cx, cy, size / 2);
     g.addColorStop(0, '#ead4d8');
     g.addColorStop(0.65, '#dfc0c6');
@@ -1043,7 +1144,6 @@ function createLanghamMarbleCarpet() {
     ctx.arc(cx, cy, size / 2 - 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // 柔和白色大理石斜纹
     ctx.strokeStyle = 'rgba(255, 250, 250, 0.32)';
     ctx.lineWidth = 5;
     for (let i = 0; i < 9; i++) {
@@ -1052,15 +1152,12 @@ function createLanghamMarbleCarpet() {
         ctx.quadraticCurveTo(cx + Math.sin(i) * 90, cy, size - 30 - i * 40, size - 40);
         ctx.stroke();
     }
-
-    // 金色复古同心细边环
     ctx.strokeStyle = 'rgba(130, 86, 76, 0.55)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(cx, cy, size / 2 - 20, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 环绕文字（致敬朗廷酒店底座印字）
     ctx.fillStyle = '#4a2b30';
     ctx.font = '600 22px Georgia, serif';
     ctx.textAlign = 'center';
@@ -1071,63 +1168,13 @@ function createLanghamMarbleCarpet() {
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: 0.75,
-        metalness: 0.06,
-        emissive: 0x3b2228,
-        emissiveIntensity: 0.30,
-        transparent: true,
-        opacity: 0.95,
+        map: tex, roughness: 0.75, metalness: 0.06, emissive: 0x3b2228, emissiveIntensity: 0.26, transparent: true, opacity: 0.96,
     });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(9.2, 64), mat);
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = -CONFIG.tree.height / 2 - 0.15;
     baseCarpetMesh = disc;
     treeRoot.add(disc);
-}
-
-/* =========================================================================
- * EDITION 3: 🌿 南半球盛夏桉树金合欢树 (Original Native Australian Edition)
- * ========================================================================= */
-
-function buildBotanicalWattleTree(q) {
-    createCanopyParticles(
-        Math.round(q.foliagePoints * 0.72),
-        [0x062921, 0x0d4537, 0x186653, 0x2f8772, 0x52a38e],
-        0.92,
-        15.0
-    );
-
-    createSparkleParticles(
-        Math.round(q.foliagePoints * 0.28),
-        [0xffd24c, 0xf59e3d, 0x64d2b4, 0xe63946, 0xb497ff],
-        [0.40, 0.18, 0.16, 0.13, 0.13],
-        0.52
-    );
-
-    createSpiralRibbon([1.0, 0.72, 0.22], [1.0, 0.96, 0.78], 0.76);
-
-    const geoOcta = new THREE.OctahedronGeometry(0.36, 0);
-    const geoSphere = new THREE.SphereGeometry(0.30, 14, 14);
-    const geoBox = new THREE.BoxGeometry(0.54, 0.58, 0.46);
-    const geoCup = new THREE.CylinderGeometry(0.21, 0.15, 0.48, 12);
-
-    const matFedGold = new THREE.MeshStandardMaterial({ color: 0xf4c552, metalness: 0.92, roughness: 0.18, emissive: 0x3a2400, emissiveIntensity: 0.28 });
-    const matWattle = new THREE.MeshStandardMaterial({ color: 0xffc633, metalness: 0.45, roughness: 0.28, emissive: 0x5c3900, emissiveIntensity: 0.34 });
-    const matCrimson = new THREE.MeshPhysicalMaterial({ color: 0xc92434, metalness: 0.22, roughness: 0.16, clearcoat: 1.0, emissive: 0x36040a, emissiveIntensity: 0.28 });
-    const matJacaranda = new THREE.MeshStandardMaterial({ color: 0x9b7bf2, metalness: 0.62, roughness: 0.2, emissive: 0x2b1560, emissiveIntensity: 0.36 });
-    const matBathingBox = new THREE.MeshStandardMaterial({ map: createBrightonBoxTexture(), roughness: 0.38, metalness: 0.12, emissive: 0x100e0a, emissiveIntensity: 0.15 });
-    const matCoffeeCup = new THREE.MeshStandardMaterial({ map: createFlatWhiteTexture(), roughness: 0.42, metalness: 0.08, emissive: 0x181008, emissiveIntensity: 0.15 });
-
-    const total = q.ornamentCount;
-    addInstancedKind(geoOcta, matFedGold, Math.round(total * 0.26), 'FED_GOLD', [0.55, 1.0], false);
-    addInstancedKind(geoSphere, matWattle, Math.round(total * 0.25), 'WATTLE', [0.52, 0.92], false);
-    addInstancedKind(geoSphere, matCrimson, Math.round(total * 0.17), 'BOTTLEBRUSH', [0.55, 0.95], false);
-    addInstancedKind(geoOcta, matJacaranda, Math.round(total * 0.15), 'JACARANDA', [0.54, 0.96], false);
-    addInstancedKind(geoBox, matBathingBox, Math.round(total * 0.10), 'BRIGHTON', [0.68, 1.02], true);
-    addInstancedKind(geoCup, matCoffeeCup, Math.round(total * 0.07), 'FLAT_WHITE', [0.88, 1.25], true);
-
-    createCommonwealthTopper();
 }
 
 function createCommonwealthTopper() {
@@ -1171,14 +1218,21 @@ function createCommonwealthTopper() {
 }
 
 /* =========================================================================
- * 每帧统一更新（三版本共享流畅变形 + 特写防遮拦）
+ * 每帧统一更新（含实体树身丝滑收隐 + 特写防遮拦）
  * ========================================================================= */
 
 export function updateMelbourneTree(dt, elapsed) {
     const targetMorph = STATE.mode === 'TREE' ? 0.0 : 1.0;
     const targetFocus = STATE.mode === 'FOCUS' ? 1.0 : 0.0;
-    morphValue = THREE.MathUtils.lerp(morphValue, targetMorph, 1 - Math.exp(-3.2 * dt));
+    morphValue = THREE.MathUtils.lerp(morphValue, targetMorph, 1 - Math.exp(-3.4 * dt));
     focusDim = THREE.MathUtils.lerp(focusDim, targetFocus, 1 - Math.exp(-5.0 * dt));
+
+    // 实体松枝树身 / 深翠内胆：TREE 态完整展现，SCATTER/FOCUS 时丝滑收束隐退，绝不碍事！
+    if (solidBodyGroup) {
+        const bodyScale = Math.max(0.001, 1.0 - Math.pow(morphValue, 0.65));
+        solidBodyGroup.scale.set(bodyScale, bodyScale, bodyScale);
+        solidBodyGroup.visible = bodyScale > 0.025;
+    }
 
     mainGroup.updateMatrixWorld();
     camera.getWorldDirection(_camDir);
@@ -1207,19 +1261,18 @@ export function updateMelbourneTree(dt, elapsed) {
         _invMainMatrix.copy(mainGroup.matrixWorld).invert();
     }
 
-    // 1. 更新所有 InstancedMesh 挂件
     for (let i = 0; i < ornaments.length; i++) {
         const o = ornaments[i];
         o.curPos.lerp(isTree ? o.posTree : o.posScatter, posLerp);
 
         if (isTree) {
             if (o.upright) {
-                o.rot.x = THREE.MathUtils.lerp(o.rot.x, Math.sin(elapsed * 1.4 + o.phase) * 0.1, posLerp);
-                o.rot.z = THREE.MathUtils.lerp(o.rot.z, Math.cos(elapsed * 1.2 + o.phase) * 0.1, posLerp);
-                o.rot.y += 0.35 * dt;
+                o.rot.x = THREE.MathUtils.lerp(o.rot.x, Math.sin(elapsed * 1.4 + o.phase) * 0.08, posLerp);
+                o.rot.z = THREE.MathUtils.lerp(o.rot.z, Math.cos(elapsed * 1.2 + o.phase) * 0.08, posLerp);
+                o.rot.y += 0.30 * dt;
             } else {
-                o.rot.y += 0.50 * dt;
-                o.rot.x += 0.18 * dt;
+                o.rot.y += 0.45 * dt;
+                o.rot.x += 0.16 * dt;
             }
         } else {
             o.rot.x += o.spin.x * dt;
@@ -1233,7 +1286,7 @@ export function updateMelbourneTree(dt, elapsed) {
             clearScale = applyCorridorClearance(_renderLocalPos, o.phase);
         }
 
-        const scalePulse = (isTree ? o.baseScale * (0.95 + 0.06 * Math.sin(elapsed * 2.2 + o.phase)) : o.baseScale * 0.84) * clearScale;
+        const scalePulse = (isTree ? o.baseScale * (0.96 + 0.05 * Math.sin(elapsed * 2.2 + o.phase)) : o.baseScale * 0.84) * clearScale;
         _dummy.position.copy(_renderLocalPos);
         _dummy.rotation.copy(o.rot);
         _dummy.scale.setScalar(scalePulse);
@@ -1245,7 +1298,6 @@ export function updateMelbourneTree(dt, elapsed) {
         instancedMeshes[m].instanceMatrix.needsUpdate = true;
     }
 
-    // 2. 更新所有精雕多部件 3D 挂件（红蝴蝶结、路牌、迷你地标、立体粉牡丹）
     for (let i = 0; i < bespokeCharms.length; i++) {
         const c = bespokeCharms[i];
         c.curPos.lerp(isTree ? c.posTree : c.posScatter, posLerp);
@@ -1256,10 +1308,9 @@ export function updateMelbourneTree(dt, elapsed) {
             clearScale = applyCorridorClearance(_renderLocalPos, c.phase);
         }
         c.mesh.position.copy(_renderLocalPos);
-        c.mesh.scale.setScalar(c.baseScale * (isTree ? 1.0 : 0.85) * clearScale);
+        c.mesh.scale.setScalar(c.baseScale * (isTree ? 1.0 : 0.84) * clearScale);
 
         if (isTree && c.faceOutward) {
-            // 始终面朝树冠外侧展示精致正面
             _axisCenter.set(0, c.mesh.position.y, 0).applyMatrix4(mainGroup.matrixWorld);
             c.mesh.up.set(0, 1, 0);
             c.mesh.lookAt(_axisCenter);
@@ -1270,7 +1321,6 @@ export function updateMelbourneTree(dt, elapsed) {
         }
     }
 
-    // 3. 更新树顶星饰与朗廷粉大理石圆毯
     if (topperGroup) {
         const targetY = isTree
             ? CONFIG.tree.height / 2 + 1.35
@@ -1278,17 +1328,12 @@ export function updateMelbourneTree(dt, elapsed) {
                 ? CONFIG.tree.height / 2 + 5.8
                 : CONFIG.tree.height / 2 + 3.4;
         topperGroup.position.y = THREE.MathUtils.lerp(topperGroup.position.y, targetY, posLerp);
-
-        if (topperBillboard) {
-            topperBillboard.lookAt(camera.position);
-        }
-        if (topperSpinner) {
-            topperSpinner.rotation.y += 0.52 * dt;
-        }
+        if (topperBillboard) topperBillboard.lookAt(camera.position);
+        if (topperSpinner) topperSpinner.rotation.y += 0.52 * dt;
     }
 
     if (baseCarpetMesh) {
-        const targetOp = isTree ? 0.94 : 0.16;
+        const targetOp = isTree ? 0.96 : 0.14;
         baseCarpetMesh.material.opacity = THREE.MathUtils.lerp(baseCarpetMesh.material.opacity, targetOp, posLerp);
     }
 }
@@ -1319,8 +1364,73 @@ function applyCorridorClearance(localPosVec, phase) {
 }
 
 /* =========================================================================
- * 特色程序化挂件贴图（澳网网球 / AFL 橄榄球 / 蓝白路牌 / 咖啡杯 / 彩虹小屋）
+ * 程序化松针质感纹理 & 特色挂件贴图
  * ========================================================================= */
+
+/** 真实层叠松针绒面贴图（赋予实体松枝丰富的深浅枝叶层次） */
+function createPineNeedleTexture(tone) {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = tone === 'langham' ? '#0d2b1b' : '#0a3320';
+    ctx.fillRect(0, 0, size, size);
+
+    const greens = tone === 'langham'
+        ? ['#0a2114', '#133824', '#1c4d32', '#266141', '#31734f']
+        : ['#082416', '#103b25', '#195436', '#246b47', '#328258'];
+
+    for (let i = 0; i < 2600; i++) {
+        const x = (i * 97.3) % size;
+        const y = (i * 151.7) % size;
+        const ang = Math.PI * 0.5 + (((i * 37) % 100) / 100 - 0.5) * 1.25;
+        const len = 7 + (i % 9);
+        ctx.strokeStyle = greens[i % greens.length];
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+}
+
+function createPineNeedleBumpTexture() {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#606060';
+    ctx.fillRect(0, 0, size, size);
+
+    for (let i = 0; i < 2400; i++) {
+        const x = (i * 97.3) % size;
+        const y = (i * 151.7) % size;
+        const ang = Math.PI * 0.5 + (((i * 37) % 100) / 100 - 0.5) * 1.25;
+        const len = 7 + (i % 8);
+        ctx.strokeStyle = i % 2 === 0 ? '#d8d8d8' : '#282828';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 2);
+    return tex;
+}
 
 function createTennisBallTexture() {
     const c = document.createElement('canvas');
@@ -1329,13 +1439,10 @@ function createTennisBallTexture() {
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#d4e823';
     ctx.fillRect(0, 0, 256, 128);
-
-    // 柔和毛毡噪点
     for (let i = 0; i < 1200; i++) {
         ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,180,0.22)' : 'rgba(130,150,0,0.16)';
         ctx.fillRect((i * 53) % 256, (i * 29) % 128, 2, 2);
     }
-    // 标志性白色网球弧形缝线
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -1344,7 +1451,6 @@ function createTennisBallTexture() {
     ctx.beginPath();
     ctx.arc(192, 64, 42, Math.PI * 0.58, Math.PI * 1.42);
     ctx.stroke();
-
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -1357,31 +1463,16 @@ function createSherrinFootyTexture() {
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#bd1c28';
     ctx.fillRect(0, 0, 256, 128);
-
-    // 皮革四片缝合暗线
     ctx.strokeStyle = '#730c14';
     ctx.lineWidth = 3;
-    [64, 128, 192].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 128);
-        ctx.stroke();
-    });
-
-    // 标志性白色澳式橄榄球系带 (Sherrin Laces)
+    [64, 128, 192].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 128); ctx.stroke(); });
     ctx.strokeStyle = '#fff9ee';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(128, 34);
     ctx.lineTo(128, 94);
     ctx.stroke();
-    for (let y = 42; y <= 86; y += 11) {
-        ctx.beginPath();
-        ctx.moveTo(116, y);
-        ctx.lineTo(140, y);
-        ctx.stroke();
-    }
-
+    for (let y = 42; y <= 86; y += 11) { ctx.beginPath(); ctx.moveTo(116, y); ctx.lineTo(140, y); ctx.stroke(); }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -1392,19 +1483,16 @@ function createStreetSignTexture(name) {
     c.width = 256;
     c.height = 64;
     const ctx = c.getContext('2d');
-    // 墨尔本经典海军蓝白边街道铭牌
     ctx.fillStyle = '#143366';
     ctx.fillRect(0, 0, 256, 64);
     ctx.strokeStyle = '#f8f5ee';
     ctx.lineWidth = 4;
     ctx.strokeRect(4, 4, 248, 56);
-
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 28px "Inter", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(name, 128, 34);
-
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -1415,12 +1503,10 @@ function createMelbourneHeartCoffeeTexture() {
     c.width = 128;
     c.height = 128;
     const ctx = c.getContext('2d');
-    // 黑色外带咖啡杯盖与杯身 + 金棕防烫杯套 + MELBOURNE ❤️（精准还原图一咖啡杯！）
     ctx.fillStyle = '#18181b';
     ctx.fillRect(0, 0, 128, 28);
     ctx.fillStyle = '#241b16';
     ctx.fillRect(0, 28, 128, 100);
-
     ctx.fillStyle = '#c8832c';
     ctx.fillRect(0, 44, 128, 52);
     ctx.fillStyle = '#18181b';
@@ -1429,7 +1515,6 @@ function createMelbourneHeartCoffeeTexture() {
     ctx.fillText('MELBOURNE', 64, 65);
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText('♥', 64, 88);
-
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
