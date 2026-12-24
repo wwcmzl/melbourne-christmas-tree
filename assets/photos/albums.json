@@ -12,7 +12,56 @@
       "id": "friends",
       "label": "👯 朋友相册",
       "description": "分享链接附带 ?album=friends 时向朋友们展示的照片库",
-      "photos": []
+      "photos": [
+        {
+          "src": "assets/photos/family/85d749e4f7b2e0fcf75e97a154083065.jpg",
+          "title": "手作圣诞大餐 · 水果圣诞树",
+          "date": "24 DEC 2026",
+          "note": "和朋友一起做了一整桌丰盛圣诞大餐，还合力搭了棵草莓青提水果圣诞树！盛夏过圣诞仪式感拉满。"
+        },
+        {
+          "src": "assets/photos/family/8a89c996ed752e91998be775dad6830e.jpg",
+          "title": "盛夏圣诞午宴 · 举杯同庆",
+          "date": "24 DEC 2026",
+          "note": "白桌布、迷你圣诞树与拉炮配上一杯冰爽干杯，替远在南半球的我隔空敬你一杯圣诞快乐！"
+        },
+        {
+          "src": "assets/photos/family/125a024db231c26b9adb6bba9b56cbb9.jpg",
+          "title": "墨尔本港湾 · 粉橘晚霞",
+          "date": "24 DEC 2026",
+          "note": "傍晚散步遇见的满天粉橘色晚霞，把墨尔本最温柔的盛夏黄昏也分享给你看。"
+        },
+        {
+          "src": "assets/photos/family/2ad41f2733fcee40a9766962058b0ca3.jpg",
+          "title": "高空窗景 · 熔金日落云海",
+          "date": "24 DEC 2026",
+          "note": "从高楼窗边望出去的 Docklands 落日与远桥，整片天空像被南半球的夕阳点亮了一样！"
+        },
+        {
+          "src": "assets/photos/family/7b3aa3094825f8bea3fdd89297a7dc91.jpg",
+          "title": "百年钟楼 · 墨城旧时光",
+          "date": "24 DEC 2026",
+          "note": "墨尔本市中心的百年复古石雕钟楼与随风飘扬的旗帜，阴天里也透着一份电影感。"
+        },
+        {
+          "src": "assets/photos/family/041018ab80458b841edd00589d8115be.jpg",
+          "title": "墨城夜游 · 海底捞月",
+          "date": "24 DEC 2026",
+          "note": "在墨尔本海底捞招牌前举起一块月饼，达成墨城限定谐音梗——「海底捞月」！祝你天天开心。"
+        },
+        {
+          "src": "assets/photos/family/9da0411bce19386951cfb609783e14d4.jpg",
+          "title": "墨尔本日常 · 镜前自拍",
+          "date": "24 DEC 2026",
+          "note": "分享一下最近在墨尔本的生活碎片！状态在线，祝你新的一年万事顺意、常联系呀。"
+        },
+        {
+          "src": "assets/photos/family/d86a7fb9b4f6d2bd8fdb0736159c6053.jpg",
+          "title": "暮色健身房 · 元气打卡",
+          "date": "24 DEC 2026",
+          "note": "傍晚健身房打卡留念，在南半球也有认真撸铁保持元气，下次见面一起约饭！"
+        }
+      ]
     },
     {
       "id": "family",
